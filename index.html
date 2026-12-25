@@ -1,0 +1,1269 @@
+<!doctype html><html><head><meta charset=utf8><meta name="robots" content="noindex,nofollow"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>RO露店相場モニター</title>
+<!-- 閲覧専用版: data.json（scripts/build_dashboard.py が data/ から作る）を読んで表示する。データへの書き込みは行わない -->
+<style>
+/* layout: 左に監視リスト（上昇率順）、右に選択アイテムの詳細（数値 → 価格推移 → 取引量）。狭い画面では縦に積む。
+   色: 上昇は赤（--up）、下落は青（--down）。グラフと選択状態は紫（--accent）で、騰落の色と混ざらないようにする。 */
+:root {
+  --plane: #f3f4f6;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #7d7b76;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11,11,11,0.10);
+  --wash: rgba(11,11,11,0.045);
+  --accent: #4a3aa7;
+  --accent-wash: rgba(74,58,167,0.13);
+  --on-accent: #ffffff;
+  --up: #c62828;
+  --up-bg: rgba(198,40,40,0.10);
+  --down: #1c5cab;
+  --down-bg: rgba(28,92,171,0.11);
+  --warn: #fab219;
+  --warn-bg: rgba(250,178,25,0.16);
+  /* 精錬値の段階（+0〜4, +5, …, +10）の濃淡。1色で、精錬値が高いほど濃い */
+  --st-0: #a6a1ff; --st-1: #928bf3; --st-2: #8078de; --st-3: #6f65c9; --st-4: #5e52b4; --st-5: #4e40a0; --st-6: #3e2d8c;
+  /* 超越した装備は色合いを変える: 超越1 = 橙、超越2以上 = 青緑。濃淡は同じく精錬値の段階 */
+  --s1-0: #f59145; --s1-1: #e07e2f; --s1-2: #cb6b11; --s1-3: #b15b05; --s1-4: #984c00; --s1-5: #7f3e00; --s1-6: #683000;
+  --s2-0: #13c8b9; --s2-1: #00b3a5; --s2-2: #029d91; --s2-3: #08887d; --s2-4: #0b736a; --s2-5: #006058; --s2-6: #024d46;
+  --font: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --plane: #0e0f11; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.06);
+    --accent: #9085e9; --accent-wash: rgba(144,133,233,0.20); --on-accent: #14131f; --up: #ff8a80; --up-bg: rgba(255,138,128,0.15); --down: #7fb2f5; --down-bg: rgba(127,178,245,0.15); --warn: #fab219; --warn-bg: rgba(250,178,25,0.14);
+    --st-0: #5043a3; --st-1: #6055b8; --st-2: #7168cc; --st-3: #837be1; --st-4: #958ef6; --st-5: #a9a5fe; --st-6: #bebdfd;
+    --s1-0: #844000; --s1-1: #9c4f02; --s1-2: #b65d00; --s1-3: #ce6e17; --s1-4: #e38132; --s1-5: #f99549; --s1-6: #feb17b;
+    --s2-0: #05635b; --s2-1: #01776d; --s2-2: #008c80; --s2-3: #0ea094; --s2-4: #09b6a8; --s2-5: #00ccbc; --s2-6: #1ae2d1; 
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --plane: #0e0f11; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.06);
+  --accent: #9085e9; --accent-wash: rgba(144,133,233,0.20); --on-accent: #14131f; --up: #ff8a80; --up-bg: rgba(255,138,128,0.15); --down: #7fb2f5; --down-bg: rgba(127,178,245,0.15); --warn: #fab219; --warn-bg: rgba(250,178,25,0.14);
+    --st-0: #5043a3; --st-1: #6055b8; --st-2: #7168cc; --st-3: #837be1; --st-4: #958ef6; --st-5: #a9a5fe; --st-6: #bebdfd;
+    --s1-0: #844000; --s1-1: #9c4f02; --s1-2: #b65d00; --s1-3: #ce6e17; --s1-4: #e38132; --s1-5: #f99549; --s1-6: #feb17b;
+    --s2-0: #05635b; --s2-1: #01776d; --s2-2: #008c80; --s2-3: #0ea094; --s2-4: #09b6a8; --s2-5: #00ccbc; --s2-6: #1ae2d1; 
+  color-scheme: dark;
+}
+/* マーケットマップの塗り: 上昇は赤、下落は青の3段階ずつ、中間は灰色。文字色は塗りの明るさに合わせて決める */
+:root {
+  --mm-u3: #c62828; --mm-u3t: #ffffff; --mm-u2: #e57373; --mm-u2t: #0b0b0b; --mm-u1: #f6c6c2; --mm-u1t: #0b0b0b;
+  --mm-f: #e9e8e3; --mm-ft: #0b0b0b;
+  --mm-d1: #c5d8f3; --mm-d1t: #0b0b0b; --mm-d2: #7ea6e0; --mm-d2t: #0b0b0b; --mm-d3: #1c5cab; --mm-d3t: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --mm-u3: #ff8a80; --mm-u3t: #14131f; --mm-u2: #b85a53; --mm-u2t: #ffffff; --mm-u1: #6b3a37; --mm-u1t: #ffffff;
+    --mm-f: #383835; --mm-ft: #ffffff;
+    --mm-d1: #2f4666; --mm-d1t: #ffffff; --mm-d2: #4a76b3; --mm-d2t: #ffffff; --mm-d3: #7fb2f5; --mm-d3t: #14131f;
+  }
+}
+:root[data-theme="dark"] {
+  --mm-u3: #ff8a80; --mm-u3t: #14131f; --mm-u2: #b85a53; --mm-u2t: #ffffff; --mm-u1: #6b3a37; --mm-u1t: #ffffff;
+  --mm-f: #383835; --mm-ft: #ffffff;
+  --mm-d1: #2f4666; --mm-d1t: #ffffff; --mm-d2: #4a76b3; --mm-d2t: #ffffff; --mm-d3: #7fb2f5; --mm-d3t: #14131f;
+}
+* { box-sizing: border-box; }
+body { background: var(--plane); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 32px; display: flex; flex-direction: column; gap: 16px; }
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+h1 { font-size: 20px; font-weight: 650; margin: 0; letter-spacing: 0.01em; }
+.top .meta { color: var(--ink-2); font-size: 13px; }
+.srch { margin-left: auto; position: relative; flex: 0 1 340px; min-width: 200px; align-self: center; }
+.srch input { width: 100%; padding: 7px 32px 7px 11px; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; -webkit-appearance: none; appearance: none; }
+.srch input::-webkit-search-cancel-button { display: none; }
+.srch input::placeholder { color: var(--muted); }
+.srch button { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-2); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.srch button:hover { background: var(--wash); color: var(--ink); }
+@media (max-width: 820px) { .srch { flex: 1 1 100%; margin-left: 0; } }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: var(--warn-bg); color: var(--ink); font-size: 12.5px; }
+.chip .ic { color: var(--warn); font-weight: 700; }
+.cols { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+.rail { display: flex; flex-direction: column; }
+.rail h2, .sect h2 { font-size: 12px; font-weight: 600; color: var(--ink-2); letter-spacing: 0.06em; margin: 0; }
+.rail-head { padding: 14px 14px 8px; display: flex; justify-content: space-between; align-items: baseline; }
+.rail-ctl { padding: 0 14px 8px; display: flex; flex-direction: column; gap: 8px; }
+.rail-ctl .lb { font-size: 12px; color: var(--ink-2); }
+.rail-ctl .seg button { padding: 3px 10px; font-size: 12.5px; }
+.rail-ctl label.tg { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink); cursor: pointer; }
+.rail-ctl label.tg input { flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
+.rail-ctl label.tg .lb { color: var(--muted); }
+.cats { display: flex; flex-wrap: wrap; gap: 6px; }
+#listBox { max-height: min(660px, 72vh); overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border); padding-top: 6px; }
+@media (max-width: 820px) { #listBox { max-height: 330px; } }
+.cats button { border: 1px solid var(--axis); border-radius: 999px; background: transparent; color: var(--ink-2); font: inherit; font-size: 12.5px; padding: 2px 10px; cursor: pointer; }
+.cats button[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.cats button .n { color: var(--muted); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.chg { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chg.up { color: var(--up); }
+.chg.down { color: var(--down); }
+.chg.flat { color: var(--ink-2); }
+.item .dl .chg { display: inline-block; padding: 0 7px; border-radius: 999px; font-weight: 600; }
+.item .dl .chg.up { background: var(--up-bg); }
+.item .dl .chg.down { background: var(--down-bg); }
+.tile .x .chg { font-weight: 600; }
+.vf { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.vf label { font-size: 12.5px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.vf select { font: inherit; padding: 4px 8px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); color: var(--ink); }
+.vf .hint { font-size: 12px; color: var(--muted); }
+.vf .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--accent-wash); border: 1px solid var(--accent); font-size: 12.5px; color: var(--ink); }
+.vf .pill button { border: 0; background: none; color: var(--ink-2); font: inherit; cursor: pointer; padding: 0 6px; border-radius: 999px; }
+.att-note { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); font-size: 13px; color: var(--ink); }
+.att-note .ic { color: var(--warn); font-weight: 700; }
+.att-note b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.att-note button.btn { padding: 4px 10px; font-size: 12.5px; }
+.att-note .sm { flex-basis: 100%; font-size: 12px; color: var(--ink-2); }
+.at td.nm { white-space: normal; min-width: 150px; }
+.at .lnk { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+.at .lnk:hover { text-decoration-color: var(--accent); }
+.at tr.base td { font-weight: 600; }
+.at .sm { color: var(--muted); font-size: 12px; }
+.rail-head .count { color: var(--muted); font-size: 12px; }
+.list { list-style: none; margin: 0; padding: 0 6px 6px; display: flex; flex-direction: column; gap: 2px; }
+.item { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; text-align: left; padding: 9px 8px; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.item:hover { background: var(--wash); }
+.item[aria-current="true"] { background: var(--accent-wash); }
+.item:focus-visible, button:focus-visible, input:focus-visible, .chart:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.item .nm { font-weight: 600; overflow-wrap: anywhere; }
+.item .sub { color: var(--muted); font-size: 12px; grid-column: 1; }
+.item .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.item .dl { text-align: right; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.item .nm .stg, .d-head h2 .stg { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--accent-wash); color: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: 1px; }
+.item .dl .rf { display: block; margin-top: 2px; color: var(--muted); }
+.item .sub .chg { font-weight: 600; }
+.item svg { grid-column: 1 / -1; display: block; margin-top: 4px; }
+.lg { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+.lg button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--ink-2); font: inherit; padding: 1px 9px 1px 7px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.lg button:hover { background: var(--wash); border-color: var(--axis); color: var(--ink); }
+.mki { flex: none; width: 13px; height: 13px; overflow: visible; }
+.chart .tip svg.mki { display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; }
+.lg .key { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; }
+.lg .n { color: var(--muted); }
+.out-note { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 12px; border-radius: 8px; background: var(--wash); font-size: 13px; color: var(--ink-2); }
+.out-note b { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.out-note button.btn { padding: 4px 10px; font-size: 12.5px; }
+tr.cutr td { color: var(--muted); }
+tr.cutr td:first-child::after { content: '（外れ値・除外）'; font-size: 11.5px; }
+.item.off { opacity: 0.6; }
+.group-label { padding: 10px 14px 4px; font-size: 12px; color: var(--muted); }
+.add { border-top: 1px solid var(--border); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.add label { font-size: 12px; color: var(--ink-2); }
+.add .row { display: flex; gap: 8px; }
+.add input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; }
+button.btn { padding: 7px 12px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; white-space: nowrap; }
+button.btn:hover { background: var(--wash); }
+button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.note { font-size: 12.5px; color: var(--ink-2); min-height: 1.2em; }
+.sug { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.sug li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-size: 13px; }
+.sug li:last-child { border-bottom: 0; }
+.sug .nm { min-width: 0; overflow-wrap: anywhere; }
+.sug .id { color: var(--muted); font-size: 12px; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.sug .btn { padding: 2px 9px; font-size: 12.5px; }
+.sug .on, .sug .more { color: var(--ink-2); font-size: 12.5px; white-space: nowrap; }
+.detail { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.d-head { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: flex-start; }
+.d-head h2 { font-size: 18px; font-weight: 650; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.d-head .id { color: var(--muted); font-size: 12.5px; }
+.d-head .id a { color: var(--accent); }
+.d-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; }
+.tile .lb { font-size: 12px; color: var(--ink-2); }
+.tile .v { font-size: 22px; font-weight: 650; line-height: 1.25; }
+.tile.hero .v { font-size: 40px; letter-spacing: -0.01em; }
+.tile .u { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
+.tile .x { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; color: var(--ink-2); font: inherit; padding: 5px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--axis); }
+.seg button[aria-pressed="true"] { background: var(--accent-wash); color: var(--ink); font-weight: 600; }
+.sect { display: flex; flex-direction: column; gap: 6px; }
+.sect .cap { font-size: 12.5px; color: var(--muted); }
+.sect .long { align-self: flex-start; display: inline-flex; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--accent-wash); color: var(--ink); font-size: 12.5px; }
+.sect .long b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.chart text.yr { fill: var(--ink-2); font-weight: 600; }
+.chart { position: relative; width: 100%; touch-action: pan-y; border-radius: 6px; }
+.chart svg { display: block; width: 100%; }
+.chart text { font-family: var(--font); font-size: 11.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart text.end { fill: var(--ink); font-weight: 600; font-size: 12px; }
+.tip { position: absolute; top: 4px; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); min-width: 180px; z-index: 2; }
+.tip b { display: block; margin-bottom: 4px; }
+.tip dl { display: grid; grid-template-columns: auto auto; gap: 1px 12px; margin: 0; }
+.tip dt { color: var(--ink-2); }
+.tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tip dt { white-space: nowrap; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+th:first-child, td:first-child { text-align: left; }
+.empty { padding: 28px 16px; color: var(--ink-2); text-align: center; }
+.empty strong { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+.feat { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.feat-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; }
+.feat-head h2 { font-size: 15px; font-weight: 650; margin: 0; }
+.feat .cap { font-size: 12.5px; color: var(--muted); }
+.mm-ctl { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.mm-ctl .seg button { padding: 3px 10px; font-size: 12.5px; }
+.mm-ctl .lb { font-size: 12px; color: var(--ink-2); margin-right: 6px; }
+.mm-legend { display: flex; flex-wrap: wrap; gap: 4px 2px; align-items: center; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mm-legend .sw { display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 20px; padding: 0 6px; }
+.mm-legend .sw:first-of-type { border-radius: 4px 0 0 4px; }
+.mm-legend .sw:last-of-type { border-radius: 0 4px 4px 0; }
+.mm { position: relative; width: 100%; height: 460px; }
+.mm-g { position: absolute; overflow: hidden; }
+.mm-gh { position: absolute; left: 0; right: 0; top: 0; height: 18px; padding: 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 8px; align-items: baseline; }
+.mm-gh .x { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mm-t { position: absolute; border: 0; margin: 0; padding: 3px 4px; overflow: hidden; text-align: left; font: inherit; cursor: pointer; background: var(--f); color: var(--t); border-radius: 2px; display: flex; flex-direction: column; justify-content: flex-start; line-height: 1.2; }
+.mm-t .n { font-size: 12px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mm-t .p { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mm-t.one .n { -webkit-line-clamp: 1; }
+.mm-t.big .n { font-size: 14px; }
+.mm-t.big .p { font-size: 13px; }
+.mm-t:hover, .mm-t:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; z-index: 1; }
+.mm-t[aria-current="true"] { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
+.mm-t.u3, .sw.u3 { --f: var(--mm-u3); --t: var(--mm-u3t); } .mm-t.u2, .sw.u2 { --f: var(--mm-u2); --t: var(--mm-u2t); } .mm-t.u1, .sw.u1 { --f: var(--mm-u1); --t: var(--mm-u1t); }
+.mm-t.f0, .sw.f0 { --f: var(--mm-f); --t: var(--mm-ft); }
+.mm-t.d1, .sw.d1 { --f: var(--mm-d1); --t: var(--mm-d1t); } .mm-t.d2, .sw.d2 { --f: var(--mm-d2); --t: var(--mm-d2t); } .mm-t.d3, .sw.d3 { --f: var(--mm-d3); --t: var(--mm-d3t); }
+.mm-t.na { --f: transparent; --t: var(--muted); box-shadow: inset 0 0 0 1px var(--axis); }
+.sw { background: var(--f); color: var(--t); }
+.sw.na { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--axis); border-radius: 4px; margin-left: 8px; }
+.mm-tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.16); min-width: 190px; max-width: 260px; z-index: 3; color: var(--ink); }
+.mm-tip b { display: block; margin-bottom: 4px; overflow-wrap: anywhere; }
+.mm-tip dl { display: grid; grid-template-columns: auto auto; gap: 1px 12px; margin: 0; }
+.mm-tip dt { color: var(--ink-2); } .mm-tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .mm { height: 620px; } }
+.ft th, .ft td { text-align: center; padding: 5px 8px; }
+.ft th.nm, .ft td.nm { text-align: left; white-space: normal; min-width: 190px; }
+.ft td.nm a { color: var(--ink); text-decoration: none; }
+.ft td.nm a:hover { text-decoration: underline; }
+.ft .lnk { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.ft .lnk:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.ft .out .lnk { color: var(--ink-2); }
+.ft td.nm .ext { color: var(--muted); font-size: 11.5px; margin-left: 3px; }
+.ft td.rk { min-width: 38px; }
+.ft td.rk span { display: inline-block; min-width: 26px; padding: 1px 4px; border-radius: 5px; }
+.ft td.none { color: var(--muted); }
+.ft .out td.nm a { color: var(--ink-2); }
+.ft .btn { padding: 3px 9px; font-size: 12.5px; }
+.ft .on { color: var(--ink-2); font-size: 12.5px; }
+.et th, .et td { text-align: left; padding: 7px 8px; white-space: normal; vertical-align: top; }
+.et td.per, .et td:last-child, .et th { white-space: nowrap; }
+.et td.ttl { min-width: 220px; }
+.et td.ttl a { color: var(--ink); }
+.et .sm { color: var(--ink-2); font-size: 12.5px; }
+.st { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; border: 1px solid var(--axis); color: var(--ink-2); }
+.st.now { background: var(--accent-wash); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.more { align-self: flex-start; }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+.chart text.ev { fill: var(--ink); font-size: 11.5px; }
+.tip .evs { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--grid); color: var(--ink-2); max-width: 240px; }
+.pk-ctl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.pk-ctl input[type="text"] { flex: 1 1 220px; min-width: 0; padding: 7px 9px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; }
+.pk-ctl label.tg { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+.pk-ctl .btn { padding: 5px 10px; font-size: 12.5px; }
+.pk-list { max-height: 440px; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 12px; border: 1px solid var(--border); border-radius: 8px; padding: 6px; align-content: start; }
+.ck { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; min-width: 0; }
+.ck:hover { background: var(--wash); }
+.ck.chg { background: var(--accent-wash); }
+.ck.ro { cursor: default; }
+.ck .lnk { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.ck .lnk:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.ck .stt { flex: none; padding-left: 8px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.d-actions .st { align-self: center; }
+.ck input { flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
+.ck .nm { min-width: 0; overflow-wrap: anywhere; }
+.ck .pr { margin-left: auto; padding-left: 6px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ck .pr.na { font-weight: 400; color: var(--muted); font-size: 12px; }
+.ck .id { color: var(--muted); font-size: 12px; padding-left: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 52px; text-align: right; }
+.pk-ctl select { font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); color: var(--ink); }
+.pk-list .empty { grid-column: 1 / -1; }
+.tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--accent); color: var(--ink); font-size: 11px; font-weight: 600; white-space: nowrap; vertical-align: 1px; }
+.tag.s { border-color: var(--axis); color: var(--ink-2); font-weight: 500; }
+.pk-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-wash); }
+.pk-bar .txt { flex: 1 1 260px; min-width: 0; }
+.pk-bar .sm { color: var(--ink-2); font-size: 12.5px; }
+footer { color: var(--muted); font-size: 12.5px; }
+footer a { color: var(--ink-2); }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>RO露店相場モニター</h1>
+    <span class="meta" id="meta">読み込み中…</span>
+    <span class="chip" id="stale" hidden><span class="ic" aria-hidden="true">!</span><span id="staleText"></span></span>
+    <div class="srch" role="search">
+      <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="監視リストを検索（名前・ID）" aria-label="監視リストを名前やIDで検索">
+      <button type="button" id="qClear" aria-label="検索をやめる" hidden>×</button>
+    </div>
+  </header>
+
+  <div class="cols">
+    <section class="panel rail" aria-label="監視リスト">
+      <div class="rail-head"><h2>監視リスト</h2><span class="count" id="count"></span></div>
+      <div class="rail-ctl">
+        <div><span class="lb">並び順（増えた割合の高い順）</span><br><div class="seg" role="group" aria-label="並び順" id="sortSeg"><button type="button" data-sort="price">値動き</button><button type="button" data-sort="vol">取引量</button></div></div>
+        <div><span class="lb" id="basisLb">値動きの比較先</span><br><div class="seg" role="group" aria-label="比較先" id="basisSeg"></div></div>
+        <label class="tg" for="thinTg"><input type="checkbox" id="thinTg" checked>取引10件以下を隠す<span class="lb">（直近90日）</span></label>
+        <label class="tg" for="outTg" title="前後の取引日のふだんの値段と比べて7倍以上、または1/7以下の取引を、値動きとグラフから外します。装備品は精錬値や付属品で値段が大きく違うため、一覧では対象外です"><input type="checkbox" id="outTg" checked>外れ値を除く<span class="lb">（7倍以上・1/7以下）</span></label>
+        <div class="cats" id="catBox" role="group" aria-label="種類で絞り込み"></div>
+      </div>
+      <div id="listBox"><div class="empty">読み込み中…</div></div>
+    </section>
+
+    <section class="panel" aria-label="アイテム詳細">
+      <div class="detail" id="detail"><div class="empty"><strong>相場データを読み込んでいます</strong>監視リストのアイテムを選ぶと、日ごとの価格と取引量が表示されます。</div></div>
+    </section>
+  </div>
+
+  <section class="panel feat" aria-label="マーケットマップ">
+    <div class="feat-head"><h2>マーケットマップ（試験版）</h2><span class="cap" id="mmMeta"></span></div>
+    <div class="cap">四角の大きさは直近30日の売買代金（その日の中央値 × 取引件数の合計）、色は値動きです。値動きは「直近の期間の中央値」を「その前の期間の中央値」と比べたもので、1件だけの極端な取引には引きずられにくくしています。四角を押すと、上の詳細がそのアイテムに切り替わります。アイテム（素材など）は1回の取引個数がまちまちで売買代金を正しく出せないため、試験版ではカード（封印カードを含む）と武器・防具だけを載せています。</div>
+    <div class="mm-ctl">
+      <div><span class="lb">色の期間</span><div class="seg" role="group" aria-label="値動きを比べる期間" id="mmSpan"><button type="button" data-span="30">直近30日</button><button type="button" data-span="7">直近7日</button></div></div>
+      <div class="mm-legend" id="mmLegend" aria-label="色の凡例"></div>
+    </div>
+    <div class="mm" id="mmBox"><div class="empty">読み込み中…</div></div>
+  </section>
+
+  <section class="panel feat" aria-label="カード一覧">
+    <div class="feat-head"><h2>カード一覧</h2><span class="cap" id="pkMeta"></span></div>
+    <div class="cap">監視リストにあるカードの一覧です（閲覧専用。記録対象の変更はリポジトリの data/items で行います）。カード名を押すと、上の詳細がそのカードに切り替わります。<span id="pkSurveyNote"></span></div>
+    <div class="pk-ctl">
+      <input id="pkSearch" type="text" autocomplete="off" placeholder="カード名やIDで絞り込み" aria-label="カード名やIDで絞り込み">
+      <div class="seg" role="group" aria-label="カードの種別" id="pkKind"><button type="button" data-kind="all">全種別</button><button type="button" data-kind="1">MVP</button><button type="button" data-kind="2">MVP（封印）</button><button type="button" data-kind="0">通常</button></div>
+      <label class="tg" for="pkSort">並び順<select id="pkSort"><option value="id">ID順</option><option value="price">中央値の高い順</option><option value="vol">取引の多い順</option></select></label>
+      <label class="tg" for="pkGiga"><input type="checkbox" id="pkGiga">中央値1G超のみ</label>
+    </div>
+    <div class="pk-list" id="pkList"><div class="empty">読み込み中…</div></div>
+  </section>
+
+  <section class="panel feat" aria-label="イベント">
+    <div class="feat-head"><h2>イベント</h2><span class="cap" id="evMeta"></span></div>
+    <div class="cap">公式サイトのイベントニュースから開催期間を記録しています。同じ期間を、上の価格グラフの下にも帯で表示します。</div>
+    <div id="evBox"><div class="empty">読み込み中…</div></div>
+  </section>
+
+  <section class="panel feat" aria-label="注目アイテムの推移">
+    <div class="feat-head"><h2>注目アイテムの推移</h2><span class="cap" id="featMeta"></span></div>
+    <div class="cap">公式ツールのトップに出る「注目アイテム」を毎朝記録しています。数字は表示順（1が先頭）で、色が濃いほど上位です。前回比は、順位が上がれば赤、下がれば青で示します。アイテム名を押すと、このページの価格推移を表示します（監視していないアイテムは ↗ 付きで、公式ツールが開きます）。</div>
+    <div id="featBox"><div class="empty">読み込み中…</div></div>
+  </section>
+
+  <footer>
+    出典: <a href="https://rotool.gungho.jp/item/" target="_blank" rel="noopener">RO公式ツール アイテム検索</a> の露店取引情報と注目アイテム、<a href="https://ragnarokonline.gungho.jp/cms/news?field_category_target_id=2" target="_blank" rel="noopener">公式サイトのイベントニュース</a>。毎朝、前日分までの取引を日ごとに集計し、その時点の注目アイテムを記録します。このページは記録（リポジトリの data/）から作った閲覧専用の写しです。
+  </footer>
+</div>
+
+<script>
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const state = { items: [], daily: {}, synth: false, synthStage: '', gen: null, sel: null, selLv: null, q: '', firstRow: null, rows: [], range: 30, view: 'chart', hover: null, unsub: null, dailyLoaded: false, featured: [], featLoaded: false, basis: 1, cat: 'all', vf: { r: 'all', k: 'all', g: 'all', a: 'all' }, attAll: false, hideThin: true, noOut: true, sort: 'price', vbasis: 30, cut: [], cutSet: null, cntBase: null, mmSpan: 30, events: [], evLoaded: false, evAll: false, catalog: [], pkQ: '', pkKind: 'all', pkSort: 'id', pkGiga: false, survey: null };
+
+  try { const r = localStorage.getItem('ro.range'); if (r) state.range = r === 'all' ? 'all' : Number(r) || 30; state.sel = localStorage.getItem('ro.sel') || null; { const lv = localStorage.getItem('ro.lv'); state.selLv = lv != null && /^\d+$/.test(lv) ? Number(lv) : null; } const b = Number(localStorage.getItem('ro.basis')); if (b === 7 || b === 30) state.basis = b; state.cat = localStorage.getItem('ro.cat') || 'all'; if (localStorage.getItem('ro.thin') === '0') state.hideThin = false; if (localStorage.getItem('ro.mmspan') === '7') state.mmSpan = 7; if (localStorage.getItem('ro.out') === '0') state.noOut = false; if (localStorage.getItem('ro.sort') === 'vol') state.sort = 'vol'; if (localStorage.getItem('ro.vbasis') === '7') state.vbasis = 7; } catch (e) {}
+  const remember = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+
+  // ---- formatting ----
+  const trim = (n, d) => String(Number(n.toFixed(d)));
+  function fmtM(v) {
+    if (v == null || !isFinite(v)) return '–';
+    const a = Math.abs(v);
+    if (a >= 1e9) return trim(v / 1e9, 2) + 'G';
+    if (a >= 1e6) return trim(v / 1e6, 2) + 'M';
+    if (a >= 1e3) return trim(v / 1e3, 1) + 'k';
+    return String(Math.round(v));
+  }
+  const fmtFull = (v) => (v == null ? '–' : Math.round(v).toLocaleString('ja-JP'));
+  const WD = ['日', '月', '火', '水', '木', '金', '土'];
+  const dObj = (d) => new Date(d + 'T00:00:00Z');
+  const md = (d) => { const x = dObj(d); return (x.getUTCMonth() + 1) + '/' + x.getUTCDate(); };
+  const ymdw = (d) => { const x = dObj(d); return x.getUTCFullYear() + '/' + (x.getUTCMonth() + 1) + '/' + x.getUTCDate() + '（' + WD[x.getUTCDay()] + '）'; };
+  const ymd = (d) => { const x = dObj(d); return x.getUTCFullYear() + '/' + (x.getUTCMonth() + 1) + '/' + x.getUTCDate(); };
+  const dayDiff = (a, b) => Math.round((dObj(b) - dObj(a)) / 86400000);
+  // 2つの日付の間を「約N年Mか月」で言う
+  const spanText = (a, b) => { const x = dObj(a), y = dObj(b); let m = (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth()); if (y.getUTCDate() < x.getUTCDate()) m--; const yy = Math.floor(m / 12), mm = m % 12; return '約' + (yy ? yy + '年' : '') + (mm || !yy ? mm + 'か月' : ''); };
+  // 上昇は赤、下落は青。色だけに頼らないよう矢印と符号も付ける
+  function chgHtml(cur, prev) {
+    if (cur == null || prev == null || !prev) return '';
+    const p = (cur - prev) / prev * 100;
+    if (Math.abs(p) < 0.05) return '<span class="chg flat">→ 0.0%</span>';
+    return '<span class="chg ' + (p > 0 ? 'up' : 'down') + '">' + (p > 0 ? '▲ +' : '▼ −') + Math.abs(p).toFixed(1) + '%</span>';
+  }
+  const qtile = (a, p) => { const i = (a.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return Math.round(a[lo] + (a[hi] - a[lo]) * (i - lo)); };
+  const addDays = (d, n) => new Date(dObj(d).getTime() + n * 86400000).toISOString().slice(0, 10);
+  const BASIS = { 1: '前回取引日比', 7: '7日前比', 30: '30日前比' };
+  // ---- outliers ----
+  // 外れ値 = その値が「前の取引日5日分の中央値」と「後の取引日5日分の中央値」の両方に対して7倍以上、または両方に対して1/7以下のもの（1桁の付け間違いや詐欺露店を想定）。
+  // 相場が段階的に切り替わった場合は片側としか食い違わないので、外れ値にならない。端の日は片側しか無いので、その側に3日以上あるときだけ判定する。
+  // 装備品は精錬値・超越段階・付属品で値段が大きく違うため、日ごとの中央値の並びでは判定しない（一覧・マップでは除外なし）。詳細で段階をひとつに絞ったときだけ判定する
+  const OUT_N = 5, EQC = ['武器', '防具', 'シャドウ装備', '衣装'];
+  const outXOf = (it) => (EQC.includes(it.category) ? null : 7);
+  const medNum = (a) => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), i = (b.length - 1) / 2; return (b[Math.floor(i)] + b[Math.ceil(i)]) / 2; };
+  function sideRefs(v, i) { const a = v.slice(Math.max(0, i - OUT_N), i), b = v.slice(i + 1, i + 1 + OUT_N); return a.length && b.length ? (a.length + b.length >= 3 ? [medNum(a), medNum(b)] : null) : a.length >= 3 ? [medNum(a)] : b.length >= 3 ? [medNum(b)] : null; }
+  const outDir = (x, refs, X) => (!refs || x == null ? null : refs.every((m) => m > 0 && x >= m * X) ? 'hi' : refs.every((m) => m > 0 && x * X <= m) ? 'lo' : null);
+  function outDays(keys, h, X) { const v = keys.map((k) => h[k]), out = {}; keys.forEach((k, i) => { const d = outDir(v[i], sideRefs(v, i), X); if (d) out[k] = d; }); return out; }
+  const ratioText = (p, typ) => (!(typ > 0) ? '' : p >= typ ? 'ふだんの約' + Math.round(p / typ).toLocaleString('ja-JP') + '倍' : 'ふだんの約1/' + Math.round(typ / Math.max(p, 1)).toLocaleString('ja-JP'));
+  // ---- events ----
+  const todayJst = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+  // 開催中の販売に対する更新告知は、告知日からの帯として扱う。期間の記載がないものは告知日（または開始日）の1日だけ
+  const evStart = (e) => (e.start && e.posted && e.start < e.posted ? e.posted : (e.start || e.posted || null));
+  const evEnd = (e) => e.end || evStart(e);
+  function evShort(t) {
+    const b = [...String(t).matchAll(/「([^」]+)」/g)].map((m) => m[1]);
+    let pick = b.length >= 2 && /復刻コスたま/.test(b[0]) ? b[1] + ' 復刻' : b[0];
+    if (!pick || (pick.length < 8 && !String(t).startsWith('「'))) pick = String(t);
+    return pick.replace(/\s*[～~〜].*$/, '').trim();
+  }
+  const evOn = (d) => state.events.filter((e) => { const s = evStart(e); return s && s <= d && evEnd(e) >= d; });
+  function renderEvents() {
+    const box = $('#evBox'); if (!box || !state.evLoaded) return;
+    const all = state.events;
+    if (!all.length) { $('#evMeta').textContent = ''; box.innerHTML = '<div class="empty"><strong>イベントの記録がまだありません</strong>次回の記録（毎朝8時台）で、公式サイトのイベントニュースから取り込まれます。</div>'; return; }
+    const today = todayJst();
+    const stOf = (e) => { const s = evStart(e); if (!e.end) return s > today ? 'soon' : 'unknown'; return today < s ? 'soon' : today <= e.end ? 'now' : 'done'; };
+    const rank = { now: 0, soon: 1, unknown: 2, done: 2 };
+    const list = all.map((e) => ({ e, st: stOf(e), s: evStart(e) })).sort((a, b) => rank[a.st] - rank[b.st] || (a.st === 'now' ? (a.e.end < b.e.end ? -1 : 1) : a.st === 'soon' ? (a.s < b.s ? -1 : 1) : (a.s > b.s ? -1 : 1)));
+    const live = list.filter((v) => v.st === 'now' || v.st === 'soon'), past = list.filter((v) => v.st !== 'now' && v.st !== 'soon');
+    const shown = live.concat(state.evAll ? past : past.slice(0, 5));
+    const label = { now: '開催中', soon: '予定', done: '終了', unknown: '期間不明' };
+    $('#evMeta').textContent = '開催中 ' + list.filter((v) => v.st === 'now').length + ' 件 ・ 記録 ' + all.length + ' 件';
+    box.innerHTML = '<div class="tbl"><table class="et"><thead><tr><th>状態</th><th>期間</th><th>イベント</th><th>種別</th></tr></thead><tbody>' + shown.map((v) => {
+      const e = v.e, per = e.end ? md(v.s) + '〜' + md(e.end) : md(v.s) + ' 告知';
+      const note = e.end && e.start && e.start < v.s ? '<div class="sm">販売は ' + md(e.start) + ' から</div>' : !e.end ? '<div class="sm">' + (e.start ? '終了日' : '期間') + 'の記載なし</div>' : '';
+      const href = /^https:\/\/ragnarokonline\.gungho\.jp\//.test(e.url || '') ? e.url : 'https://ragnarokonline.gungho.jp/cms/news?field_category_target_id=2';
+      return '<tr><td><span class="st' + (v.st === 'now' ? ' now' : '') + '">' + label[v.st] + '</span></td><td class="per">' + per + note + '</td><td class="ttl"><a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(e.title) + '</a>' + (e.summary ? '<div class="sm">' + esc(e.summary) + '</div>' : '') + '</td><td>' + esc(e.kind || '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' + (past.length > 5 ? '<button type="button" class="btn more" id="evMore">' + (state.evAll ? '過去のイベントをたたむ' : '過去のイベントをすべて表示（' + past.length + ' 件）') + '</button>' : '');
+    const m = $('#evMore'); if (m) m.addEventListener('click', () => { state.evAll = !state.evAll; renderEvents(); });
+  }
+  const catLabel = (c, s) => (c ? c + (s && s !== c && c !== 'シャドウ装備' ? '（' + s + '）' : '') : '');
+  // 監視リストの各アイテムについて、日次中央値の履歴から最新値と比較先を出す
+  function derive(it) {
+    let h = it.hist && typeof it.hist === 'object' ? it.hist : null;
+    // 装備品は、カード・エンチャント付きの取引が混ざっていて、付いていない取引だけの中央値（hist0）が直近30日以内にあれば、そちらを本体の値段として使う
+    const h0 = it.hist0 && typeof it.hist0 === 'object' ? it.hist0 : null;
+    let bare = false;
+    if (h && h0) { const k0 = Object.keys(h0).sort(), k1 = Object.keys(h).sort(); if (k0.length && k1.length && dayDiff(k0[k0.length - 1], k1[k1.length - 1]) <= 30 && (k0.length !== k1.length || k0.some((k) => h0[k] !== h[k]))) { h = h0; bare = true; } }
+    const hRaw = h;
+    const d = priceD(h, outXOf(it), { latest: it.latest_median ?? null, last: it.last_date || null, spark: Array.isArray(it.spark) ? it.spark : [], bare });
+    if (!h && it.prev_median != null) { d.ref[1] = it.prev_median; d.chg[1] = d.latest != null && d.ref[1] ? (d.latest - d.ref[1]) / d.ref[1] : null; }
+    // 直近90日の取引件数。日ごとの件数は、アイテムの cnt（毎朝の記録で追記）と catalog/cnt（導入時にまとめて入れた分）の両方から拾う
+    const ci = it.cnt && typeof it.cnt === 'object' ? it.cnt : null, cb = state.cntBase && state.cntBase[it.id] ? state.cntBase[it.id] : null;
+    if (ci || cb) {
+      const lim = addDays(todayJst(), -90), seen = {}; let n = 0;
+      [ci, cb].forEach((m) => { if (m) Object.keys(m).forEach((k) => { if (k >= lim && !seen[k]) { seen[k] = 1; n += Number(m[k]) || 0; } }); });
+      d.n90 = n;
+    } else d.n90 = it.fetched_at && state.cntBase && !(hRaw && Object.keys(hRaw).some((k) => k >= addDays(todayJst(), -90))) ? 0 : null;   // 未取得のもの・件数の記録が無いのに直近90日の取引があるものは件数不明（隠さない）
+    // 取引量の増減: 記録がある最後の日（取得日の前日）までのN日と、その前のN日を比べる。個数（qty）が両方の期間をカバーしていれば個数、無ければ取引件数で数える
+    d.vol = {};
+    const end = it.fetched_at ? addDays(new Date(it.fetched_at).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }), -1) : null;
+    if (end && (ci || cb || typeof it.qty_from === 'string')) [7, 30].forEach((n) => {
+      const a = addDays(end, -n), b = addDays(end, -2 * n);
+      const qm = it.qty && typeof it.qty === 'object' ? it.qty : {}, useQ = typeof it.qty_from === 'string' && it.qty_from <= addDays(b, 1);
+      // 取引が多いアイテムは、取り込みを始めた日より前の記録が無い。前の期間が記録の範囲に入っていなければ比べない
+      const cov = hRaw ? Object.keys(hRaw).sort()[0] : null, known = useQ || (cov != null && cov <= addDays(b, 1));
+      let cur = 0, prev = 0; const add = (k, v) => { if (k > a && k <= end) cur += v; else if (k > b && k <= a) prev += v; };
+      if (useQ) Object.keys(qm).forEach((k) => add(k, Number(qm[k]) || 0));
+      else { const seen = {}; [ci, cb].forEach((m) => { if (m) Object.keys(m).forEach((k) => { if (!seen[k]) { seen[k] = 1; add(k, Number(m[k]) || 0); } }); }); }
+      d.vol[n] = { cur, prev: known ? prev : null, unit: useQ ? '個' : '件', end, chg: !known ? null : prev > 0 ? (cur - prev) / prev : cur > 0 ? Infinity : null };
+    });
+    // 装備品は、精錬値・超越段階ごとに別の相場として持つ。代表の段階 = 直近90日の取引がいちばん多い段階
+    d.stages = stageList(it, end);
+    if (d.stages.length) d.rep = d.stages.slice().sort((a, b) => (b.d.n90 - a.d.n90) || (a.lv - b.lv))[0].lv;
+    return d;
+  }
+  // 日付→中央値の系列から、最新値・比較先・ミニグラフ用の値を出す。X を渡すと、その倍率で外れ値の日を外す（外した日は最新値・比較先・ミニグラフのどれにも使わない）
+  function priceD(h, X, base) {
+    const outs = {}, outVal = {};
+    if (h && state.noOut && X) { const ks = Object.keys(h).sort(), o = outDays(ks, h, X); if (Object.keys(o).length) { const h2 = {}; ks.forEach((k) => { if (o[k]) { outs[k] = o[k]; outVal[k] = h[k]; } else h2[k] = h[k]; }); h = h2; } }
+    const d = Object.assign({ latest: null, last: null, ref: {}, refDate: {}, spark: [], outs, outVal, h }, base);
+    if (h) {
+      const keys = Object.keys(h).sort();
+      if (keys.length) {
+        d.last = keys[keys.length - 1]; d.latest = h[d.last];
+        if (keys.length > 1) { d.ref[1] = h[keys[keys.length - 2]]; d.refDate[1] = keys[keys.length - 2]; }
+        [7, 30].forEach((n) => { const lim = addDays(d.last, -n); for (let i = keys.length - 1; i >= 0; i--) if (keys[i] <= lim) { d.ref[n] = h[keys[i]]; d.refDate[n] = keys[i]; break; } });
+        d.spark = keys.slice(-30).map((k) => h[k]);
+      }
+    }
+    d.chg = {};
+    [1, 7, 30].forEach((n) => { d.chg[n] = d.latest != null && d.ref[n] ? (d.latest - d.ref[n]) / d.ref[n] : null; });
+    return d;
+  }
+  // 装備品の、精錬値・超越段階ごとの系列。hs[段階][日付] = [全取引の中央値, 件数, 付属品なしの中央値, 件数]（段階 = 超越段階×100 + 精錬値）
+  function stageList(it, end) {
+    if (!EQC.includes(it.category) || !it.hs || typeof it.hs !== 'object') return [];
+    const lim = addDays(todayJst(), -90), out = [];
+    Object.keys(it.hs).forEach((key) => {
+      const m = it.hs[key], lv = Number(key); if (!m || typeof m !== 'object' || !isFinite(lv)) return;
+      const hA = {}, cA = {}, hB = {}, cB = {}; let nA = 0, nB = 0, tA = 0, tB = 0;
+      Object.keys(m).forEach((k) => { const v = m[k]; if (!Array.isArray(v) || v[0] == null) return; hA[k] = v[0]; cA[k] = Number(v[1]) || 0; tA += cA[k]; if (k >= lim) nA += cA[k]; if (v[2] != null) { hB[k] = v[2]; cB[k] = Number(v[3]) || 0; tB += cB[k]; if (k >= lim) nB += cB[k]; } });
+      if (!Object.keys(hA).length || (lv >= 1 && lv <= 4)) return;   // 精錬値 1〜4 だけの系列は段階 0（+0〜4）に含めて記録されている
+      // 付属品（カード・エンチャント）なしの取引が半分以上を占める段階は、付属品なしの取引だけで相場を見る
+      const bare = nA ? (nB > 0 && nB * 2 >= nA) : (tB > 0 && tB * 2 >= tA);
+      const c = bare ? cB : cA, d = priceD(bare ? hB : hA, bare ? 7 : 20, { bare });
+      d.n90 = bare ? nB : nA; d.vol = {};
+      if (end) [7, 30].forEach((n) => {
+        const a = addDays(end, -n), b = addDays(end, -2 * n), known = typeof it.hs_from === 'string' && it.hs_from <= addDays(b, 1); let cur = 0, prev = 0;
+        Object.keys(c).forEach((k) => { if (k > a && k <= end) cur += c[k]; else if (k > b && k <= a) prev += c[k]; });
+        d.vol[n] = { cur, prev: known ? prev : null, unit: '件', end, chg: !known ? null : prev > 0 ? (cur - prev) / prev : cur > 0 ? Infinity : null };
+      });
+      out.push({ lv, d });
+    });
+    return out.sort((a, b) => a.lv - b.lv);
+  }
+  // 一覧の行。装備品は精錬値・超越段階ごとに1行、それ以外は1アイテム1行
+  function listRows(items) {
+    const out = [];
+    items.forEach((it) => { const st = (it._d && it._d.stages) || []; if (!st.length) { out.push(it); return; } st.forEach((x) => out.push(Object.assign({}, it, { lv: x.lv, _d: x.d, stg: st.length > 1 || x.lv !== 0 ? lvLabel(x.lv) : '' }))); });
+    return out;
+  }
+
+  // ---- list ----
+  function spark(vals, dir) {
+    if (!Array.isArray(vals) || vals.length < 2) return '';
+    const w = 264, h = 22, lo = Math.min(...vals), hi = Math.max(...vals), sp = hi - lo || 1;
+    const pt = (v, i) => [2 + i * (w - 8) / (vals.length - 1), 3 + (h - 6) * (1 - (v - lo) / sp)];
+    const pts = vals.map(pt);
+    const last = pts[pts.length - 1];
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<polyline points="' + pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '" fill="none" stroke="var(--axis)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>' +
+      '<line x1="' + last[0].toFixed(1) + '" x2="' + last[0].toFixed(1) + '" y1="' + last[1].toFixed(1) + '" y2="' + last[1].toFixed(1) + '" stroke="' + (dir > 0 ? 'var(--up)' : dir < 0 ? 'var(--down)' : 'var(--muted)') + '" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  function itemRow(it) {
+    const cur = state.sel === it.id && (it.lv == null || it.lv === state.selLv), d = it._d, volMode = state.sort === 'vol', v = d.vol[state.vbasis], c = volMode ? (v ? v.chg : null) : d.chg[state.basis];
+    const yr = todayJst().slice(0, 4), dt = (x) => (x.slice(0, 4) !== yr ? ymd(x) : md(x)), num = (n) => n.toLocaleString('ja-JP');
+    // 取引量: 値動き順のときは「直近N日の量と増減」、取引量順のときは「前のN日 → 直近N日」を添える
+    const volSub = !v ? (d.n90 != null && d.last ? esc('90日 ' + d.n90 + '件') : '') : volMode ? esc(v.prev == null ? '直近' + state.vbasis + '日 ' + num(v.cur) + v.unit + '（前の' + state.vbasis + '日は記録なし）' : '前の' + state.vbasis + '日 ' + num(v.prev) + v.unit + ' → 直近 ' + num(v.cur) + v.unit) : esc(state.vbasis + '日 ' + num(v.cur) + v.unit) + (v.chg == null ? '' : ' ' + volChg(v));
+    // 比較の途中に外れ値として外した日があれば、それを知らせる
+    const rd = d.refDate[state.basis] || d.last, ex = Object.keys(d.outs).filter((k) => rd && k > rd).sort();
+    const sub = [esc(catLabel(it.category, it.series)), esc('ID ' + it.id), esc(d.last ? '〜' + dt(d.last) : (it.fetched_at ? '取引履歴なし' : '未取得')), volSub, d.bare ? '付属なしの値' : '', ex.length ? esc('外れ値を除外（' + ex.slice(-2).map((k) => md(k) + ' ' + fmtM(d.outVal[k])).join('、') + (ex.length > 2 ? ' ほか' : '') + '）') : ''].filter(Boolean).join(' ・ ');
+    const dl = volMode ? (v && v.chg != null ? volChg(v) + '<span class="rf">取引量</span>' : '') : chgHtml(d.latest, d.ref[state.basis]) + (d.ref[state.basis] && d.refDate[state.basis] ? '<span class="rf">' + esc(dt(d.refDate[state.basis])) + '比</span>' : '');
+    return '<li><button type="button" class="item' + (it.active === false ? ' off' : '') + '" data-id="' + esc(it.id) + '"' + (it.lv != null ? ' data-lv="' + it.lv + '"' : '') + ' aria-current="' + cur + '">' +
+      '<span class="nm">' + esc(it.name || 'アイテム ' + it.id) + (it.stg ? '<span class="stg">' + esc(it.stg) + '</span>' : '') + '</span>' +
+      '<span class="val">' + (d.latest != null ? fmtM(d.latest) + ' z' : '') + '</span>' +
+      '<span class="sub">' + sub + '</span>' +
+      '<span class="dl">' + dl + '</span>' +
+      (it.active === false ? '' : spark(d.spark, c == null ? 0 : c > 0.0005 ? 1 : c < -0.0005 ? -1 : 0)) + '</button></li>';
+  }
+  // 取引量の増減の表示。前の期間が0件で今回取引があれば「新規」
+  const volChg = (v) => (!v || v.chg == null ? '' : v.chg === Infinity ? '<span class="chg up">▲ 新規</span>' : chgHtml(v.cur, v.prev));
+  const thinOk = (i) => i._d.n90 == null || i._d.n90 > 10;
+  // 上昇率の降順。比較先が無いアイテムは末尾に名前順で並べる
+  function byRise(a, b) {
+    const key = (i) => { if (state.sort !== 'vol') return i._d.chg[state.basis]; const v = i._d.vol[state.vbasis]; return v ? v.chg : null; };
+    const x = key(a), y = key(b), nm = () => String(a.name || a.id).localeCompare(String(b.name || b.id), 'ja') || (a.lv || 0) - (b.lv || 0);
+    if (x == null && y == null) return nm();
+    if (x == null) return 1; if (y == null) return -1;
+    return x === y ? nm() : y > x ? 1 : -1;
+  }
+  function renderList(noMap) {
+    // 上の検索欄に文字があるときは、名前・段階・IDのどれかに全部の語が含まれる行だけにする（ひらがな/カタカナ、全角/半角、大文字/小文字は区別しない）
+    const qs = state.q ? state.q.split(/\s+/).filter(Boolean).map(norm) : [];
+    const hit = (i) => { if (!qs.length) return true; const t = norm((i.name || '') + ' ' + (i.stg || '') + ' ' + i.id); return qs.every((w) => t.includes(w)); };
+    const everyAct = listRows(state.items.filter((i) => i.active !== false)).filter(hit);
+    // 直近90日の取引が10件以下のものは値動きが当てにならないので、既定では一覧から外す（未取得のものは残す）。検索中は、探しているものが隠れないよう外さない
+    const allAct = state.hideThin && !qs.length ? everyAct.filter(thinOk) : everyAct, hidden = everyAct.length - allAct.length;
+    const cats = {}; allAct.forEach((i) => { const c = i.category || '未分類'; cats[c] = (cats[c] || 0) + 1; });
+    if (state.cat !== 'all' && !cats[state.cat]) state.cat = 'all';
+    const inCat = (i) => state.cat === 'all' || (i.category || '未分類') === state.cat;
+    const act = allAct.filter(inCat).sort(byRise), off = listRows(state.items.filter((i) => i.active === false)).filter(hit).filter(inCat).sort(byRise);
+    state.firstRow = act[0] || off[0] || null;
+    $('#qClear').hidden = !state.q;
+    $('#count').textContent = qs.length ? '検索に一致 ' + (state.cat === 'all' ? allAct.length : act.length + ' / ' + allAct.length) + ' 件' + (off.length ? '（ほか停止中 ' + off.length + ' 件）' : '') : (allAct.length ? (state.cat === 'all' ? allAct.length + ' 件' : act.length + ' / ' + allAct.length + ' 件') : '') + (hidden ? '（ほか ' + hidden + ' 件は取引10件以下）' : '');
+    $('#thinTg').checked = state.hideThin;
+    const order = ['アイテム', 'カード', '武器', '防具', 'シャドウ装備', '衣装', '未分類'];
+    const cb = (v, t, n) => '<button type="button" data-cat="' + esc(v) + '" aria-pressed="' + (state.cat === v) + '">' + esc(t) + '<span class="n">' + n + '</span></button>';
+    $('#catBox').innerHTML = allAct.length ? cb('all', 'すべて', allAct.length) + Object.keys(cats).sort((x, y) => order.indexOf(x) - order.indexOf(y)).map((c) => cb(c, c, cats[c])).join('') : '';
+    $('#outTg').checked = state.noOut;
+    document.querySelectorAll('#sortSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === state.sort)));
+    const sb = (attr, v, t, on) => '<button type="button" data-' + attr + '="' + v + '" aria-pressed="' + on + '">' + t + '</button>';
+    $('#basisLb').textContent = state.sort === 'vol' ? '取引量を比べる期間（その前の同じ日数と比較）' : '値動きの比較先';
+    $('#basisSeg').innerHTML = state.sort === 'vol' ? sb('vb', 7, '7日', state.vbasis === 7) + sb('vb', 30, '30日', state.vbasis === 30) : sb('basis', 1, '前回取引日', state.basis === 1) + sb('basis', 7, '7日前', state.basis === 7) + sb('basis', 30, '30日前', state.basis === 30);
+    if (!state.items.length) {
+      $('#listBox').innerHTML = '<div class="empty"><strong>監視アイテムがまだありません</strong>次回の記録で監視リストが入ります。</div>';
+    } else if (!act.length && !off.length && qs.length) {
+      $('#listBox').innerHTML = '<div class="empty"><strong>検索に一致するアイテムがありません</strong>監視リストの中だけを探しています。</div>';
+    } else if (!act.length && !off.length && hidden) {
+      $('#listBox').innerHTML = '<div class="empty"><strong>表示できるアイテムがありません</strong>監視中の ' + hidden + ' 件はすべて、直近90日の取引が10件以下です。上のチェックを外すと表示されます。</div>';
+    } else {
+      $('#listBox').innerHTML = '<ul class="list">' + act.map(itemRow).join('') + '</ul>' +
+        (off.length ? '<div class="group-label">停止中</div><ul class="list">' + off.map(itemRow).join('') + '</ul>' : '');
+    }
+    if (!noMap) renderMap();
+    const fetched = (qs.length ? state.items : allAct).map((i) => i.fetched_at).filter(Boolean).sort();
+    const newest = fetched[fetched.length - 1];
+    const g = state.gen, genTxt = g ? (g.last_date ? '最終記録日 ' + ymd(g.last_date) : '') + (g.generated_at ? (g.last_date ? ' ・ ' : '') + 'data.json 生成 ' + new Date(g.generated_at).toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') : '';
+    if (newest) {
+      const t = new Date(newest);
+      $('#meta').textContent = (genTxt ? genTxt + ' ・ ' : '') + '最終取得 ' + t.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const hrs = (Date.now() - t.getTime()) / 3600000;
+      $('#stale').hidden = !(hrs > 36);
+      if (hrs > 36) $('#staleText').textContent = '記録が ' + Math.floor(hrs / 24) + ' 日以上止まっています。PC と Orca が朝に起動しているか確認してください';
+    } else {
+      $('#meta').textContent = state.items.length ? 'まだ記録がありません' : genTxt;
+      $('#stale').hidden = true;
+    }
+  }
+  $('#catBox').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; state.cat = b.dataset.cat; remember('ro.cat', state.cat); renderList(); });
+  // 検索欄: 入力のたびに一覧を絞る。Enter で先頭の行を開き、Esc か × で検索をやめる
+  function setQ(v) { state.q = String(v || '').trim(); renderList(true); const lb = $('#listBox'); if (lb) lb.scrollTop = 0; }
+  $('#q').addEventListener('input', (e) => setQ(e.target.value));
+  $('#q').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); const f = state.firstRow; if (state.q && f) select(f.id, f.lv); }
+    else if (e.key === 'Escape' && $('#q').value) { e.preventDefault(); $('#q').value = ''; setQ(''); }
+  });
+  $('#qClear').addEventListener('click', () => { $('#q').value = ''; setQ(''); $('#q').focus(); });
+  $('#thinTg').addEventListener('change', (e) => { state.hideThin = e.target.checked; remember('ro.thin', state.hideThin ? 1 : 0); renderList(); });
+  $('#basisSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-basis],[data-vb]'); if (!b) return; if (b.dataset.vb) { state.vbasis = Number(b.dataset.vb); remember('ro.vbasis', state.vbasis); } else { state.basis = Number(b.dataset.basis); remember('ro.basis', state.basis); } renderList(); });
+  $('#sortSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-sort]'); if (!b) return; state.sort = b.dataset.sort; remember('ro.sort', state.sort); renderList(); });
+  function setNoOut(on) { state.noOut = on; remember('ro.out', on ? 1 : 0); state.items.forEach((i) => { i._d = derive(i); }); state.hover = null; renderList(); renderDetail(); }
+  $('#outTg').addEventListener('change', (e) => setNoOut(e.target.checked));
+  $('#listBox').addEventListener('click', (e) => {
+    const b = e.target.closest('.item'); if (!b) return;
+    select(b.dataset.id, b.dataset.lv != null ? Number(b.dataset.lv) : null);
+  });
+
+  function select(id, lv) {
+    // 装備品は段階（精錬値・超越段階）まで選ぶ。段階の指定が無ければ、取引がいちばん多い段階にする
+    const cur = state.items.find((i) => i.id === id), st = (cur && cur._d && cur._d.stages) || [];
+    const sl = st.length ? (st.some((x) => x.lv === lv) ? lv : cur._d.rep) : null, sd = st.length ? st.find((x) => x.lv === sl).d : null;
+    // 開いたときのグラフは、精錬値・超越段階も付属品も絞らない「すべて」（装備品は取引1件ずつの散布図になる）
+    const vf = { r: 'all', k: st.length ? 'all' : (cur && cur._d && cur._d.bare) ? '0' : 'all', g: 'all', a: 'all' };
+    if (state.sel === id && state.unsub) {
+      if (sl === state.selLv) return;
+      state.selLv = sl; remember('ro.lv', sl == null ? '' : sl); state.vf = vf; state.hover = null; state.attAll = false; state.rows = rowsOf(id); renderList(); renderDetail(); return;
+    }
+    state.sel = id; state.selLv = sl; remember('ro.sel', id); remember('ro.lv', sl == null ? '' : sl);
+    state.rows = []; state.dailyLoaded = false; state.hover = null; state.vf = vf; state.attAll = false;
+    if (state.unsub) { state.unsub(); state.unsub = null; }
+    renderList(); renderDetail();
+    if (!id) return;
+    state.rows = rowsOf(id); state.dailyLoaded = true; state.unsub = () => {};
+    renderDetail();
+  }
+  // 日次の行: data/daily の記録（取引明細つき）を使い、記録の無い日はアイテムの日ごとの中央値（hist）・件数（cnt）・個数（qty）で埋める
+  function rowsOf(id) {
+    const it = state.items.find((i) => i.id === id), dd = state.daily[id], map = {};
+    // 付属品つきの明細は、後ろに続く番号を an（名前の一覧）で名前に戻し、[…, [スロット1〜4], [オプション…]] の形にそろえる
+    const expand = (ts, an) => ts.map((t) => (Array.isArray(t) && t.length > 5 && Array.isArray(an) ? [t[0], t[1], t[2], t[3], t[4], t.slice(5, 9).map((i) => (i ? an[i - 1] || null : null)), t.slice(9).map((i) => an[i - 1]).filter(Boolean)] : t));
+    state.synth = false; state.synthStage = '';
+    // 取引明細の記録が無い装備品は、選んだ段階（精錬値・超越段階）の日ごとの中央値（hs）で行を作る。外れ値を除く設定なら、外したあとの系列を使う
+    const st = !(dd && Array.isArray(dd.rows) && dd.rows.length) && it && it._d && it._d.stages && state.selLv != null ? it._d.stages.find((x) => x.lv === state.selLv) : null;
+    if (st && it.hs && st.d.h) {
+      const key = Object.keys(it.hs).find((k) => Number(k) === st.lv), m = (key != null && it.hs[key]) || {}, b = !!st.d.bare, hf = typeof it.hs_from === 'string' ? it.hs_from : null;
+      state.synth = true; state.synthStage = lvLabel(st.lv) + (b ? '・付属品なし' : '');
+      return Object.keys(st.d.h).sort().map((k) => { const v = Array.isArray(m[k]) ? m[k] : [], med = st.d.h[k], n = Number(v[b ? 3 : 1]) || 0; return { date: k, trades: n, qty: hf && k < hf ? null : n, min: med, p25: med, median: med, p75: med, max: med, vwap: med, synth: true }; });
+    }
+    if (dd && Array.isArray(dd.rows)) dd.rows.forEach((v) => { if (v[5] == null) return; map[v[0]] = { date: v[0], trades: v[1], qty: v[2], min: v[3], p25: v[4], median: v[5], p75: v[6], max: v[7], vwap: v[8], t: Array.isArray(v[9]) ? expand(v[9], dd.an) : null }; });
+    const h = it && it.hist && typeof it.hist === 'object' ? it.hist : null;
+    if (h) {
+      const cn = it.cnt && typeof it.cnt === 'object' ? it.cnt : {}, qm = it.qty && typeof it.qty === 'object' ? it.qty : {}, qf = typeof it.qty_from === 'string' ? it.qty_from : null;
+      Object.keys(h).forEach((k) => { if (map[k] || h[k] == null) return; const m = h[k]; map[k] = { date: k, trades: cn[k] != null ? Number(cn[k]) : null, qty: qm[k] != null ? Number(qm[k]) : qf && k >= qf ? 0 : null, min: m, p25: m, median: m, p75: m, max: m, vwap: m, synth: true }; state.synth = true; });
+    }
+    return Object.keys(map).sort().map((k) => map[k]);
+  }
+
+  // ---- detail ----
+  // 取引明細 t = [単価, 個数, 精錬値, 付属品の有無, 超越段階, [スロット1〜4の中身], [ランダムオプションなど]] を持つ日は、条件で絞って集計し直す
+  const hasVariants = () => state.rows.some((r) => Array.isArray(r.t) && r.t.length);
+  const hasNames = () => state.rows.some((r) => Array.isArray(r.t) && r.t.some((t) => t.length > 5));
+  const vfActive = () => state.vf.r !== 'all' || state.vf.k !== 'all' || state.vf.a !== 'all';
+  // スロットの中身のうち、名前が「…カード」で終わるものかカード一覧にあるものをカード、それ以外をエンチャントとして扱う
+  function cardIds() { if (!state._cid || state._cidN !== state.catalog.length) { state._cid = {}; state.catalog.forEach((c) => { state._cid[c.name] = c.id; }); state._cidN = state.catalog.length; } return state._cid; }
+  const isCardName = (n) => /カード$/.test(n) || !!cardIds()[n];
+  const tCards = (t) => (t[5] || []).filter((n) => n && isCardName(n));
+  const tEnch = (t) => (t[5] || []).filter((n) => n && !isCardName(n)).concat(t[6] || []);
+  const tNames = (t) => (t[5] || []).filter(Boolean).concat(t[6] || []);
+  const kMatch = (t) => { const k = state.vf.k; return k === 'all' ? true : k === '0' ? !t[3] : k === '1' ? !!t[3] : k === 'c' ? tCards(t).length > 0 : k === 'e' ? tEnch(t).length > 0 : true; };
+  // skip には、無視する条件の頭文字を並べる（'r'=精錬値, 'k'=付属品の有無, 'g'=超越段階, 'a'=特定の付属品）
+  // 強化の段階 = 超越段階 × 100 + 精錬値。精錬値 +10 で超越すると精錬値は 0 に戻り超越段階が 1 上がるので、この数の順が強化の順になる
+  // 超越していない装備の精錬値 0〜4 は、ひとつの段階（0）にまとめる。5 以上と、超越した装備は精錬値ごと
+  const lvOf = (t) => { const g = t[4] || 0, r = t[2] || 0; return g ? g * 100 + r : r <= 4 ? 0 : r; };
+  const lvLabel = (lv) => { const g = Math.floor(lv / 100), r = lv % 100; return g ? '超越' + g + ' +' + r : r === 0 ? '+0〜4' : '+' + r; };
+  // 段階の色は、精錬値の順に並ぶ1色の濃淡7段（+0〜4, +5, …, +10）。超越した装備も精錬値で同じ色にし、形で区別する
+  const stIdx = (lv) => { const r = lv % 100; return r <= 4 ? 0 : Math.min(6, r - 4); };
+  // 色合いは超越段階（なし = 紫、超越1 = 橙、超越2以上 = 青緑）、濃淡は精錬値の段階
+  const stColor = (lv) => { const g = Math.min(2, Math.floor(lv / 100)); return 'var(--' + (g ? 's' + g : 'st') + '-' + stIdx(lv) + ')'; };
+  // 点の形は超越段階: なし = 丸、超越1 = 三角、超越2以上 = バツ。付属品（カード・エンチャント）付きは中を塗らない（バツは細い線にする）。
+  // 重なっても読めるよう、地の色の縁は付けず、塗りと同じ色合いの細い縁だけにする
+  function mkShape(lv, k, r, tr, c0) {
+    const g = Math.floor(lv / 100), c = c0 || stColor(lv), t = tr ? ' transform="' + tr + '"' : '';
+    if (g >= 2) { const d = (r * 0.95).toFixed(2); return '<path d="M-' + d + ',-' + d + ' L' + d + ',' + d + ' M-' + d + ',' + d + ' L' + d + ',-' + d + '"' + t + ' fill="none" stroke="' + c + '" stroke-width="' + (k ? 1.3 : 2.6) + '" stroke-linecap="round"/>'; }
+    const paint = k ? ' fill="none" stroke="' + c + '" stroke-width="1.8"' : ' fill="' + c + '" stroke="color-mix(in srgb, ' + c + ' 60%, var(--ink))" stroke-width="0.8"';
+    if (g === 1) { const a = r * 1.3; return '<path d="M0,' + (-a).toFixed(2) + ' L' + (a * 0.9).toFixed(2) + ',' + (a * 0.62).toFixed(2) + ' L' + (-a * 0.9).toFixed(2) + ',' + (a * 0.62).toFixed(2) + ' Z"' + t + paint + ' stroke-linejoin="round"/>'; }
+    return '<circle r="' + r + '"' + t + paint + '/>';
+  }
+  const mkIcon = (lv, k, c0) => '<svg class="mki" viewBox="-6.5 -6.5 13 13" aria-hidden="true">' + mkShape(lv, k, 4, '', c0) + '</svg>';
+  // vf.r は 'all'、'g1'（その超越段階のすべての精錬値）、または段階の数（'7'、'110' など）
+  const rMatch = (t) => { const r = String(state.vf.r); return r === 'all' ? true : r[0] === 'g' ? String(t[4] || 0) === r.slice(1) : String(lvOf(t)) === r; };
+  const tMatch = (t, skip) => { const sk = skip || ''; return (sk.includes('r') || rMatch(t)) && (sk.includes('k') || kMatch(t)) && (sk.includes('a') || state.vf.a === 'all' || tNames(t).includes(state.vf.a)); };
+  // 表示期間（選んでいる日数）に入る日の取引明細を、付属品の条件だけ外して集める
+  function windowTrades() {
+    const src = state.rows.filter((r) => Array.isArray(r.t) && r.t.length); if (!src.length) return [];
+    const last = state.rows[state.rows.length - 1].date, out = [];
+    src.forEach((r) => { if (state.range !== 'all' && dayDiff(r.date, last) >= state.range) return; r.t.forEach((t) => { if (tMatch(t, 'ka') && notCut(t)) out.push(t); }); });
+    return out;
+  }
+  const medOf = (ts) => (ts.length ? qtile(ts.map((t) => t[0]).sort((a, b) => a - b), 0.5) : null);
+  const vsBase = (v, base) => { if (v == null || !base) return ''; const r = v / base; return r >= 3 ? '<span class="chg up">▲ ×' + r.toFixed(1) + '</span>' : chgHtml(v, base); };
+  function attachNote() {
+    if (!hasVariants()) return '';
+    const all = windowTrades(), att = all.filter((t) => t[3]), bare = all.filter((t) => !t[3]);
+    if (!att.length) return '';
+    const mb = medOf(bare), ma = medOf(att), pct = Math.round(att.length / all.length * 100);
+    const k = state.vf.k;
+    const btn = k === '0' ? '<button type="button" class="btn" data-setk="all">すべての取引で見る</button>' : bare.length ? '<button type="button" class="btn" data-setk="0">付属なしだけで見る</button>' : '';
+    const head = k === '0' ? '<span>カード・エンチャントが付いていない取引だけを表示しています。</span>' : '';
+    return '<div class="att-note"><span class="ic" aria-hidden="true">!</span>' + head + '<span>表示期間の取引 <b>' + all.length + '</b> 件のうち <b>' + att.length + '</b> 件（' + pct + '%）がカード・エンチャント付き。</span>' +
+      '<span>中央値は 付属なし <b>' + (mb == null ? '取引なし' : fmtM(mb) + ' z') + '</b> ／ 付属あり <b>' + fmtM(ma) + ' z</b>' + (mb ? ' ' + vsBase(ma, mb) : '') + '</span>' + btn +
+      (new Set(all.map(lvOf)).size > 1 ? '<span class="sm">精錬値' + (all.some((t) => t[4] > 0) ? '・超越段階' : '') + 'の違いも混ざった比較です。段階をひとつに絞ると、付属品だけの差に近づきます。</span>' : '') + '</div>';
+  }
+  function aggregate(date, ts) {
+    const u = ts.map((t) => t[0]).sort((a, b) => a - b), qty = ts.reduce((n, t) => n + t[1], 0), tot = ts.reduce((n, t) => n + t[0] * t[1], 0);
+    return { date, trades: ts.length, qty, min: u[0], p25: qtile(u, 0.25), median: qtile(u, 0.5), p75: qtile(u, 0.75), max: u[u.length - 1], vwap: Math.round(tot / qty), t: ts };
+  }
+  function baseRows() {
+    if (!vfActive()) return state.rows;
+    const out = [];
+    state.rows.forEach((r) => { if (!Array.isArray(r.t)) return; const ts = r.t.filter((t) => tMatch(t)); if (ts.length) out.push(aggregate(r.date, ts)); });
+    return out;
+  }
+  // 詳細の行から外れ値を外す。取引明細がある日は取引1件ずつ、集計しか無い日は日ごとの値で判定する。外したものは state.cut に残して画面に出す
+  function cleanRows(rows) {
+    state.cut = []; state.cutSet = new Set();
+    const cur = state.items.find((i) => i.id === state.sel), one = /^\d+$/.test(String(state.vf.r));
+    const X = cur && !EQC.includes(cur.category) && !hasVariants() ? 7 : one ? (state.vf.k === '0' ? 7 : 20) : null;
+    if (!state.noOut || !X || rows.length < 4) return rows;
+    const v = rows.map((r) => r.median), out = [];
+    rows.forEach((r, i) => {
+      const refs = sideRefs(v, i); if (!refs) { out.push(r); return; }
+      const typ = medNum(refs);
+      if (Array.isArray(r.t) && r.t.length) {
+        const bad = r.t.filter((t) => outDir(t[0], refs, X)); if (!bad.length) { out.push(r); return; }
+        const keep = r.t.filter((t) => !outDir(t[0], refs, X)); bad.forEach((t) => state.cutSet.add(t));
+        state.cut.push({ date: r.date, typ, prices: bad.map((t) => t[0]), whole: !keep.length, row: r });
+        if (keep.length) out.push(Object.assign(aggregate(r.date, keep), { cutN: bad.length }));
+        return;
+      }
+      if (outDir(r.median, refs, X)) { state.cut.push({ date: r.date, typ, prices: [r.median], whole: true, row: r }); return; }
+      const lo = outDir(r.min, refs, X) === 'lo', hi = outDir(r.max, refs, X) === 'hi';
+      if (!lo && !hi) { out.push(r); return; }
+      // 集計しか無い日: 2件のうち1件が外れ値なら残りの1件の値に置き換える。3件以上なら中央値はそのままにして、最安・最高と帯・加重平均だけ中央値に寄せる
+      const x = Object.assign({}, r, { cutN: lo && hi ? 2 : 1 });
+      if (r.trades === 2 && !(lo && hi)) { const k = lo ? r.max : r.min; x.min = x.p25 = x.median = x.p75 = x.max = x.vwap = k; }
+      else { if (lo) x.min = x.p25 = x.median; if (hi) x.max = x.p75 = x.median; x.vwap = x.median; }
+      state.cut.push({ date: r.date, typ, prices: (lo ? [r.min] : []).concat(hi ? [r.max] : []), whole: false, row: r });
+      out.push(x);
+    });
+    return out;
+  }
+  const notCut = (t) => !(state.cutSet && state.cutSet.has(t));
+  // 取引量（個数と件数）の、データがある最後の日までのN日と、その前のN日
+  function volOf(rows, end, n) {
+    const a = addDays(end, -n), b = addDays(end, -2 * n); let cur = 0, prev = 0, ct = 0, pt = 0;
+    rows.forEach((r) => { if (r.date > a && r.date <= end) { cur += r.qty || 0; ct += r.trades || 0; } else if (r.date > b && r.date <= a) { prev += r.qty || 0; pt += r.trades || 0; } });
+    const q0 = state.rows.find((r) => r.qty != null), known = !!q0 && q0.date <= addDays(b, 1);
+    return { cur, prev: known ? prev : null, ct, pt, unit: '個', chg: !known ? null : prev > 0 ? (cur - prev) / prev : cur > 0 ? Infinity : null };
+  }
+  function inRange() {
+    const rows = cleanRows(baseRows()); if (!rows.length || state.range === 'all') return rows;
+    const last = rows[rows.length - 1].date;
+    return rows.filter((r) => dayDiff(r.date, last) < state.range);
+  }
+  function variantUi() {
+    if (!hasVariants()) return '';
+    const vals = { r: {}, g: {} };
+    state.rows.forEach((r) => (r.t || []).forEach((t) => { vals.r[lvOf(t)] = 1; vals.g[t[4] || 0] = 1; }));
+    const opt = (v, t, cur) => '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + t + '</option>';
+    const rs = Object.keys(vals.r).map(Number).sort((a, b) => a - b), gs = Object.keys(vals.g).map(Number).sort((a, b) => a - b);
+    const named = hasNames(), multiG = gs.some((v) => v > 0);
+    // 超越した取引がある装備は、超越段階ごとにまとめて選べる項目も出す
+    const lvOpts = multiG ? gs.map((g) => opt('g' + g, (g ? '超越' + g : '超越なし') + '（精錬値すべて）', state.vf.r) + rs.filter((v) => Math.floor(v / 100) === g).map((v) => opt(v, lvLabel(v), state.vf.r)).join('')).join('') : rs.map((v) => opt(v, lvLabel(v), state.vf.r)).join('');
+    return '<div class="vf"><label for="vfR">' + (multiG ? '精錬値・超越段階' : '精錬値') + '<select id="vfR">' + opt('all', 'すべて', state.vf.r) + lvOpts + '</select></label>' +
+      '<label for="vfK">カード・エンチャント<select id="vfK">' + opt('all', 'すべて', state.vf.k) + opt(0, 'なし（本体のみ）', state.vf.k) + opt(1, 'あり', state.vf.k) + (named ? opt('c', 'カードあり', state.vf.k) + opt('e', 'エンチャントあり', state.vf.k) : '') + '</select></label>' +
+      (state.vf.a !== 'all' ? '<span class="pill">付属品: ' + esc(state.vf.a) + '<button type="button" id="vfAx" aria-label="付属品の絞り込みを解除">×</button></span>' : '') +
+      '<span class="hint">装備品は精錬値・超越段階や付属品で相場が変わるため、条件で絞って見られます' + (multiG ? '。+10 で超越すると精錬値は 0 に戻るので、「超越1 +0」は「+10」より上の段階です' : '') + '</span></div>';
+  }
+  function variantTable(rows) {
+    if (!hasVariants()) return '';
+    const by = {};
+    // 段階の絞り込みに左右されないよう、表示期間に入るすべての日から集める
+    const lastAll = state.rows.length ? state.rows[state.rows.length - 1].date : null;
+    state.rows.forEach((r) => { if (!Array.isArray(r.t) || (state.range !== 'all' && dayDiff(r.date, lastAll) >= state.range)) return; r.t.forEach((t) => { if (!tMatch(t, 'r') || !notCut(t)) return; const lv = lvOf(t); (by[lv] = by[lv] || { u: [], last: r.date }).u.push(t[0]); if (r.date > by[lv].last) by[lv].last = r.date; }); });
+    const keys = Object.keys(by).map(Number).sort((a, b) => a - b);
+    if (!keys.length) return '';
+    const multiG = keys.some((k) => k >= 100);
+    return '<div class="sect"><h2>' + (multiG ? '精錬値・超越段階ごとの内訳' : '精錬値ごとの内訳') + '</h2><div class="cap">表示期間内の取引を' + (multiG ? '超越段階と精錬値' : '精錬値') + 'で分けた集計（付属品の条件は上の絞り込みに従う）' + (multiG ? '。下の行ほど強化が進んだ段階です' : '') + '</div><div class="tbl"><table><thead><tr><th>' + (multiG ? '段階' : '精錬値') + '</th><th>取引</th><th>中央値</th><th>最安</th><th>最高</th><th>最新の取引日</th></tr></thead><tbody>' +
+      keys.map((k) => { const u = by[k].u.sort((a, b) => a - b); return '<tr><td>' + lvLabel(k) + '</td><td>' + u.length + '</td><td>' + fmtFull(qtile(u, 0.5)) + '</td><td>' + fmtFull(u[0]) + '</td><td>' + fmtFull(u[u.length - 1]) + '</td><td>' + md(by[k].last) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  }
+  function attachTable() {
+    if (!hasVariants()) return '';
+    const all = windowTrades(), att = all.filter((t) => t[3]); if (!att.length) return '';
+    const bare = all.filter((t) => !t[3]), mb = medOf(bare), sv = (state.survey && state.survey.items) || {};
+    const by = {}; let unnamed = [];
+    att.forEach((t) => { const ns = tNames(t); if (!ns.length) { unnamed.push(t); return; } Array.from(new Set(ns)).forEach((n) => (by[n] = by[n] || []).push(t)); });
+    const names = Object.keys(by).sort((a, b) => by[b].length - by[a].length || medOf(by[b]) - medOf(by[a]));
+    const shown = state.attAll ? names : names.slice(0, 12);
+    const stat = (ts) => { const u = ts.map((t) => t[0]).sort((a, b) => a - b); return '<td>' + ts.length + '</td><td>' + fmtFull(qtile(u, 0.5)) + '</td><td>' + (ts === bare ? '基準' : vsBase(qtile(u, 0.5), mb)) + '</td><td>' + fmtM(u[0]) + ' 〜 ' + fmtM(u[u.length - 1]) + '</td>'; };
+    const own = (n) => { if (!isCardName(n)) return '<td class="sm">–</td>'; const v = sv[cardIds()[n]]; return '<td>' + (v && v[0] != null ? fmtFull(v[0]) + (v[3] ? '※' : '') : '<span class="sm">' + (state.survey ? '取引なし' : '未調査') + '</span>') + '</td>'; };
+    return '<div class="sect"><h2>付属品（カード・エンチャント）ごとの内訳</h2><div class="cap">表示期間内の取引を、付いているカード・エンチャントごとに分けた集計（精錬値・超越段階は上の絞り込みに従う）。1件の取引に複数付いていれば、それぞれの行に数えます。差は「付属なし」の中央値との比較、カード単体はそのカード自体の相場（直近90日の中央値）。名前を押すと、その付属品が付いた取引だけに絞れます</div>' +
+      '<div class="tbl"><table class="at"><thead><tr><th>付属品</th><th>種類</th><th>取引</th><th>中央値</th><th>付属なしとの差</th><th>最安〜最高</th><th>カード単体</th></tr></thead><tbody>' +
+      (bare.length ? '<tr class="base"><td class="nm">付属なし（本体のみ）</td><td class="sm">–</td>' + stat(bare) + '<td class="sm">–</td></tr>' : '<tr class="base"><td class="nm">付属なし（本体のみ）</td><td class="sm">–</td><td>0</td><td colspan="4" class="sm">この条件では取引がないため、本体だけの相場は分かりません</td></tr>') +
+      shown.map((n) => '<tr><td class="nm"><button type="button" class="lnk" data-att="' + esc(n) + '">' + esc(n) + '</button></td><td class="sm">' + (isCardName(n) ? 'カード' : 'エンチャント') + '</td>' + stat(by[n]) + own(n) + '</tr>').join('') +
+      (unnamed.length ? '<tr><td class="nm">付属あり（内訳の記録なし）</td><td class="sm">–</td>' + stat(unnamed) + '<td class="sm">–</td></tr>' : '') +
+      '</tbody></table></div>' + (names.length > 12 ? '<button type="button" class="btn more" id="attMore">' + (state.attAll ? '上位12件だけ表示' : 'すべて表示（' + names.length + ' 種類）') + '</button>' : '') + '</div>';
+  }
+  function renderDetail(errMsg) {
+    const box = $('#detail');
+    const it = state.items.find((i) => i.id === state.sel);
+    if (!it) { box.innerHTML = '<div class="empty"><strong>アイテムを選んでください</strong>監視リストから選ぶと、日ごとの価格と取引量が表示されます。</div>'; return; }
+    // 装備品で段階（精錬値・超越段階）をひとつに絞っているときは、見出しにも段階を出す
+    const stgs = (it._d && it._d.stages) || [], hsLv = /^\d+$/.test(String(state.vf.r)) ? Number(state.vf.r) : (state.selLv != null && stgs.length > 1 ? state.selLv : null);
+    const hasStage = hsLv != null && stgs.some((x) => x.lv === hsLv) && (stgs.length > 1 || hsLv !== 0);
+    const head = '<div class="d-head"><div><h2>' + esc(it.name || 'アイテム ' + it.id) + (hasStage ? '<span class="stg">' + esc(lvLabel(hsLv)) + '</span>' : '') + '</h2>' +
+      '<div class="id">' + (it.category ? esc(catLabel(it.category, it.series)) + ' ・ ' : '') + 'ID ' + esc(it.id) + (/^\d{4}-\d\d-\d\d$/.test(it.released || '') ? ' ・ 実装 ' + ymd(it.released) + (it.released <= '2013-06-13' ? ' 以前' : '') : '') + ' ・ <a href="https://rotool.gungho.jp/item/' + encodeURIComponent(it.id) + '/0/" target="_blank" rel="noopener">公式ツールで開く</a></div></div>' +
+      '<div class="d-actions"><span class="st' + (it.active === false ? '' : ' now') + '">' + (it.active === false ? '監視停止中' : '監視中') + '</span></div></div>';
+    if (errMsg) { box.innerHTML = head + '<div class="empty">' + esc(errMsg) + '</div>'; bindHead(it); return; }
+    if (!state.dailyLoaded) { box.innerHTML = head + '<div class="empty">読み込み中…</div>'; bindHead(it); return; }
+    if (!state.rows.length) {
+      box.innerHTML = head + '<div class="empty"><strong>まだ記録がありません</strong>' + (it.active === false ? '監視は停止中です。' : it.fetched_at ? '公式ツールに取引履歴がありません。取引が出れば、次回以降の記録（毎朝8時台）で入ります。' : '次回の記録（毎朝8時台）で、取得できる範囲の履歴がまとめて取り込まれます。') + '</div>';
+      bindHead(it); return;
+    }
+    // グラフが全段階のときも、上の数字は一覧で選んだ段階のものにする（混ぜた値は相場として意味を持たないため）。付属品の条件は、絞り込みで指定があればそれ、無ければその段階の既定
+    const stSel = !/^\d+$/.test(String(state.vf.r)) && state.selLv != null && stgs.length ? stgs.find((x) => x.lv === state.selLv) : null;
+    let tRows = null, tBase = null, tCut = [];
+    const tK = stSel ? (state.vf.k !== 'all' ? state.vf.k : stSel.d.bare ? '0' : 'all') : null;
+    if (stSel) { const keep = state.vf; state.vf = Object.assign({}, keep, { r: String(state.selLv), k: tK }); tBase = baseRows(); tRows = inRange(); tCut = state.cut; state.vf = keep; if (!tRows.length) { tRows = null; tBase = null; } }
+    const rows = inRange(), last = rows[rows.length - 1], prev = rows[rows.length - 2];
+    const vfui = variantUi() + attachNote();
+    if (!rows.length) {
+      box.innerHTML = head + vfui + '<div class="empty"><strong>この条件の取引は記録にありません</strong>精錬値や付属品の条件を変えてください。</div>';
+      bindHead(it); bindVf(); return;
+    }
+    const R = tRows || rows, tl = R[R.length - 1], tp = R[R.length - 2], sl = !tRows ? '' : [stgs.length > 1 || state.selLv !== 0 ? lvLabel(state.selLv) : '', tK === '0' && state.vf.k === 'all' ? '付属品なし' : ''].filter(Boolean).join(' ・ ');
+    const meds = R.map((r) => r.median);
+    const lo = R.reduce((a, r) => (r.min < a.min ? r : a)), hi = R.reduce((a, r) => (r.max > a.max ? r : a));
+    const qty = R.reduce((s, r) => s + (r.qty || 0), 0), trades = R.reduce((s, r) => s + (r.trades || 0), 0);
+    // 表示期間が年をまたぐときは、日付に年を付ける。1年を超えるときはグラフの上にも期間を出す
+    const multiYear = rows[0].date.slice(0, 4) !== last.date.slice(0, 4) || R[0].date.slice(0, 4) !== last.date.slice(0, 4);
+    const dsp = (d) => (multiYear || d.slice(0, 4) !== last.date.slice(0, 4) ? ymd(d) : md(d));
+    const span = dsp(R[0].date) + '〜' + dsp(tl.date);
+    const longNote = dayDiff(rows[0].date, last.date) > 365 ? '<div class="long">表示期間 <b>' + ymd(rows[0].date) + '〜' + ymd(last.date) + '</b>（' + spanText(rows[0].date, last.date) + '）。1年を超えるため、横軸に年の区切りを入れています</div>' : '';
+    // 取引量: 記録がある最後の日（取得日の前日）までの30日・7日を、その前の同じ日数と比べる。絞り込み中はその条件の取引だけで数える
+    const num = (n) => n.toLocaleString('ja-JP');
+    const vEnd = (it._d && it._d.vol && it._d.vol[30] && it._d.vol[30].end) || (it.fetched_at ? addDays(new Date(it.fetched_at).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }), -1) : state.rows[state.rows.length - 1].date);
+    const vAll = tBase || baseRows(), v30 = volOf(vAll, vEnd, 30), v7 = volOf(vAll, vEnd, 7);
+    const volTile = '<div class="tile"><div class="lb">取引量（' + (sl ? esc(sl) + ' ・ ' : '') + '直近30日 ・ 〜' + md(vEnd) + '）</div><div class="v">' + num(v30.cur) + '<span class="u">個</span></div>' +
+      '<div class="x">' + (v30.prev == null ? '前の30日は記録なし（比較できず）' : v30.chg == null ? '前の30日も取引なし' : volChg(v30) + ' 前の30日は ' + num(v30.prev) + ' 個（' + num(v30.pt) + ' 件 → ' + num(v30.ct) + ' 件）') + '</div>' +
+      '<div class="x">直近7日 ' + num(v7.cur) + ' 個' + (v7.chg == null ? '' : ' ' + volChg(v7) + ' 前の7日は ' + num(v7.prev) + ' 個') + '</div>' +
+      '<div class="x">表示期間の合計 ' + num(qty) + ' 個 ・ ' + num(trades) + ' 件</div></div>';
+    // 外れ値として外したもの（表示期間に入るもの）を、新しい順に知らせる
+    const cutMain = state.cut.filter((c) => c.date >= rows[0].date), cutIn = (tRows ? tCut : state.cut).filter((c) => c.date >= R[0].date).slice().reverse();
+    const cutTxt = (c) => '<b>' + dsp(c.date) + ' ' + c.prices.map((p) => fmtM(p)).slice(0, 3).join('・') + (c.prices.length > 3 ? ' ほか' : '') + '</b>（' + ratioText(c.prices[0], c.typ) + '）';
+    const outNote = cutIn.length ? '<div class="out-note"><span>外れ値として除外した取引: ' + cutIn.slice(0, 4).map(cutTxt).join('、') + (cutIn.length > 4 ? ' ほか ' + (cutIn.length - 4) + ' 日' : '') + '</span><button type="button" class="btn" id="outShow">外れ値も含めて表示</button>' +
+ '</div>' : '';
+    const tiles = '<div class="tiles">' +
+      '<div class="tile hero"><div class="lb">最新の中央値（' + (sl ? esc(sl) + ' ・ ' : '') + (tl.date.slice(0, 4) !== todayJst().slice(0, 4) ? ymd(tl.date) : md(tl.date)) + '）</div><div class="v">' + fmtM(tl.median) + '<span class="u">zeny</span></div><div class="x">' + (tp ? chgHtml(tl.median, tp.median) + ' 前の取引日比（' + dsp(tp.date) + '）' : fmtFull(tl.median) + ' z') + '</div></div>' +
+      '<div class="tile"><div class="lb">中央値の幅（' + (sl ? esc(sl) + ' ・ ' : '') + span + '）</div><div class="v">' + fmtM(Math.min(...meds)) + ' 〜 ' + fmtM(Math.max(...meds)) + '</div><div class="x">日ごとの中央値の最小と最大</div></div>' +
+      '<div class="tile"><div class="lb">最安値 / 最高値' + (sl ? '（' + esc(sl) + '）' : '') + '</div><div class="v">' + fmtM(lo.min) + ' / ' + fmtM(hi.max) + '</div><div class="x">最安 ' + dsp(lo.date) + ' ・ 最高 ' + dsp(hi.date) + '</div></div>' +
+      volTile +
+      '</div>' + (state.synth ? '<div class="cap">' + (state.synthStage ? esc(state.synthStage) + ' の取引の、日ごとの中央値を表示しています。' : '') + '取引明細の記録が無い日は、記録された日ごとの中央値だけを表示しています（その日の最安・最高・25〜75%の帯は中央値と同じになります）。</div>' : '') + outNote;
+    const rb = (v, t) => '<button type="button" data-range="' + v + '" aria-pressed="' + (String(state.range) === String(v)) + '">' + t + '</button>';
+    const vb = (v, t) => '<button type="button" data-view="' + v + '" aria-pressed="' + (state.view === v) + '">' + t + '</button>';
+    const controls = '<div class="controls"><div class="seg" role="group" aria-label="期間">' + rb(7, '7日') + rb(30, '30日') + rb(90, '90日') + rb('all', '全期間') + '</div>' +
+      '<div class="seg" role="group" aria-label="表示">' + vb('chart', 'グラフ') + vb('table', '表') + '</div></div>';
+    let body;
+    if (state.view === 'table') {
+      body = '<div class="tbl"><table><thead><tr><th>日付</th><th>中央値</th><th>25%点</th><th>75%点</th><th>最安</th><th>最高</th><th>加重平均</th><th>取引</th><th>個数</th></tr></thead><tbody>' +
+        rows.concat(state.cut.filter((c) => c.whole && c.date >= rows[0].date).map((c) => Object.assign({}, c.row, { cutDay: true }))).sort((a, b) => (a.date < b.date ? 1 : -1)).map((r) => '<tr' + (r.cutDay ? ' class="cutr"' : '') + '><td>' + ymdw(r.date) + '</td><td>' + fmtFull(r.median) + '</td><td>' + fmtFull(r.p25) + '</td><td>' + fmtFull(r.p75) + '</td><td>' + fmtFull(r.min) + '</td><td>' + fmtFull(r.max) + '</td><td>' + fmtFull(r.vwap) + '</td><td>' + (r.trades || 0) + (r.cutN ? '<span class="sm">（外れ値' + r.cutN + '件を除く）</span>' : '') + '</td><td>' + (r.qty || 0).toLocaleString('ja-JP') + '</td></tr>').join('') +
+        '</tbody></table></div>';
+    } else {
+      body = '<div class="sect"><h2>単価の推移</h2><div class="cap" id="cCap">線は日ごとの中央値、帯は取引の25〜75%が収まる範囲（単位: zeny）' + (cutMain.some((c) => c.whole && c.date <= last.date) ? '。× は外れ値として除外した日（上端は高すぎ、下端は安すぎ）' : '') + '</div><div class="lg" id="cLegend" hidden></div>' + longNote + '<div class="chart" id="cPrice" tabindex="0" role="img" aria-label="日ごとの単価の中央値の推移"></div></div>' +
+        '<div class="sect"><h2>取引個数</h2><div class="cap">その日に露店で売れた個数</div><div class="chart" id="cQty" role="img" aria-label="日ごとの取引個数"></div></div>' +
+        '<div class="sect" id="secEv" hidden><h2>イベント期間</h2><div class="cap">紫はゲーム内イベント、灰色は販売（コスたまなど）。期間の記載がないものは告知日だけ表示</div><div class="chart" id="cEv" role="img" aria-label="表示期間に重なるイベント"></div></div>';
+    }
+    box.innerHTML = head + vfui + tiles + controls + body + attachTable() + variantTable(rows);
+    bindHead(it); bindVf();
+    box.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => { state.range = b.dataset.range === 'all' ? 'all' : Number(b.dataset.range); remember('ro.range', state.range); state.hover = null; renderDetail(); }));
+    box.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; renderDetail(); }));
+    const os = $('#outShow'); if (os) os.addEventListener('click', () => setNoOut(false));
+    if (state.view === 'chart') drawCharts();
+  }
+  function bindVf() {
+    [['#vfR', 'r'], ['#vfK', 'k']].forEach(([sel, key]) => { const el = $(sel); if (el) el.addEventListener('change', () => { state.vf[key] = el.value; state.hover = null; if (key === 'r' && /^\d+$/.test(el.value)) { state.selLv = Number(el.value); remember('ro.lv', state.selLv); renderList(); } renderDetail(); }); });
+    const box = $('#detail');
+    box.querySelectorAll('[data-setk]').forEach((b) => b.addEventListener('click', () => { state.vf.k = b.dataset.setk; state.hover = null; renderDetail(); }));
+    box.querySelectorAll('[data-att]').forEach((b) => b.addEventListener('click', () => { state.vf.a = state.vf.a === b.dataset.att ? 'all' : b.dataset.att; if (state.vf.a !== 'all' && state.vf.k === '0') state.vf.k = 'all'; state.hover = null; renderDetail(); }));
+    const ax = $('#vfAx'); if (ax) ax.addEventListener('click', () => { state.vf.a = 'all'; state.hover = null; renderDetail(); });
+    const am = $('#attMore'); if (am) am.addEventListener('click', () => { state.attAll = !state.attAll; renderDetail(); });
+  }
+  function bindHead() {}
+
+  // ---- charts ----
+  function niceTicks(lo, hi, n) {
+    const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+    const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
+    const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(v);
+    return out;
+  }
+  let ro = null;
+  function drawCharts() {
+    const pEl = $('#cPrice'), qEl = $('#cQty'); if (!pEl || !qEl) return;
+    const rows = inRange(); if (!rows.length) return;
+    const W = Math.max(280, pEl.clientWidth), L = 50, R = 58, innerW = W - L - R;
+    const d0 = rows[0].date, nDays = dayDiff(d0, rows[rows.length - 1].date) + 1;
+    const x = (d) => L + (dayDiff(d0, d) + 0.5) / nDays * innerW;
+    const maxLabels = Math.max(2, Math.floor(innerW / 64)), every = Math.max(1, Math.ceil(rows.length / maxLabels));
+    const xl = rows.filter((r, i) => (rows.length - 1 - i) % every === 0);
+    // 年をまたぐ表示では、1月1日の位置に区切り線を引き、日付の下に年を書く
+    const dLast = rows[rows.length - 1].date, multiYear = d0.slice(0, 4) !== dLast.slice(0, 4), XB = multiYear ? 16 : 0;
+    const years = []; if (multiYear) for (let yy = Number(d0.slice(0, 4)); yy <= Number(dLast.slice(0, 4)); yy++) years.push(yy);
+    const yearEdge = (yy) => x(yy + '-01-01') - innerW / nDays / 2;
+    const xAxis = (y, top) => xl.map((r) => '<text x="' + x(r.date).toFixed(1) + '" y="' + (y + 16) + '" text-anchor="middle">' + md(r.date) + '</text>').join('') +
+      years.map((yy, i) => { const bx = i ? yearEdge(yy) : L, nx = i + 1 < years.length ? yearEdge(yy + 1) : W - R; return (i ? '<line x1="' + bx.toFixed(1) + '" x2="' + bx.toFixed(1) + '" y1="' + top + '" y2="' + (y + 34) + '" stroke="var(--axis)" stroke-width="1"/>' : '') + (nx - bx >= 44 ? '<text class="yr" x="' + (bx + 5).toFixed(1) + '" y="' + (y + 32) + '">' + yy + '年</text>' : ''); }).join('');
+
+    // price
+    const PH = 250 + XB, PT = 12, PB = 26 + XB, ph = PH - PT - PB;
+    // 段階をひとつに絞っていないとき（複数の精錬値・超越段階が混ざるとき）は、折れ線の代わりに取引1件ずつの点を段階で色分けして並べる
+    const pts = [];
+    if (hasVariants() && !/^\d+$/.test(String(state.vf.r))) rows.forEach((r, ri) => { const ts = (r.t || []).slice().sort((a, b) => lvOf(a) - lvOf(b) || a[0] - b[0]); ts.forEach((t, j) => pts.push({ ri, d: r.date, u: t[0], n: t[1], lv: lvOf(t), g: t[4] || 0, k: !!t[3], names: tNames(t), off: ((j + 0.5) / ts.length - 0.5) * Math.min(innerW / nDays * 0.7, 16) })); });
+    const scat = pts.length > 0, multiLv = new Set(pts.map((p) => p.lv)).size > 1;
+    let lo, hi;
+    if (scat) { lo = Math.min(...pts.map((p) => p.u)); hi = Math.max(...pts.map((p) => p.u)); }
+    else { lo = Math.min(...rows.map((r) => Math.min(r.p25 ?? r.median, r.median))); hi = Math.max(...rows.map((r) => Math.max(r.p75 ?? r.median, r.median))); }
+    // 段階が違うと値段が桁で違うので、点で並べるときに最高値が最安値の10倍以上あれば縦軸を対数目盛にする
+    const logY = scat && lo > 0 && hi / lo >= 10;
+    if (logY) { lo /= 1.3; hi *= 1.3; }
+    else { if (hi === lo) { hi *= 1.05; lo *= 0.95; } const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; }
+    const y = logY ? (v) => PT + ph * (1 - (Math.log(Math.max(v, lo)) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) : (v) => PT + ph * (1 - (v - lo) / (hi - lo));
+    const logTicks = () => { const out = [], dec = Math.log10(hi / lo), ms = dec > 3.5 ? [1] : dec > 1.6 ? [1, 3] : [1, 2, 5]; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) ms.forEach((m) => { const v = m * Math.pow(10, e); if (v >= lo && v <= hi) out.push(v); }); return out; };
+    const ticks = logY ? logTicks() : niceTicks(lo, hi, 4);
+    const grid = ticks.map((t) => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t).toFixed(1) + '" y2="' + y(t).toFixed(1) + '" stroke="var(--grid)" stroke-width="1"/><text x="' + (L - 8) + '" y="' + (y(t) + 4).toFixed(1) + '" text-anchor="end">' + fmtM(t) + '</text>').join('');
+    const band = scat ? '' : rows.length > 1 ? '<path d="M' + rows.map((r) => x(r.date).toFixed(1) + ',' + y(r.p75 ?? r.median).toFixed(1)).join(' L') + ' L' + rows.slice().reverse().map((r) => x(r.date).toFixed(1) + ',' + y(r.p25 ?? r.median).toFixed(1)).join(' L') + ' Z" fill="var(--accent-wash)" stroke="none"/>' : '';
+    const line = scat ? '' : rows.length > 1 ? '<polyline points="' + rows.map((r) => x(r.date).toFixed(1) + ',' + y(r.median).toFixed(1)).join(' ') + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' : '';
+    const last = rows[rows.length - 1];
+    const marks = state.cut.filter((c) => c.whole && c.date >= d0 && c.date <= last.date).map((c) => { const up = c.prices[0] >= c.typ, mx = x(c.date).toFixed(1), my = up ? PT + 7 : PH - PB - 7; return '<path d="M-4,-4 L4,4 M-4,4 L4,-4" transform="translate(' + mx + ',' + my + ')" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round" fill="none"><title>' + esc(ymd(c.date) + ' ' + c.prices.map((p) => fmtM(p)).join('・') + ' z（外れ値として除外）') + '</title></path>'; }).join('');
+    const endDot = scat ? '' : '<circle cx="' + x(last.date).toFixed(1) + '" cy="' + y(last.median).toFixed(1) + '" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>' +
+      '<text class="end" x="' + (x(last.date) + 9).toFixed(1) + '" y="' + (y(last.median) + 4).toFixed(1) + '">' + fmtM(last.median) + '</text>';
+    // 点: 色 = 精錬値の段階、ひし形 = 超越した装備、白抜き = カード・エンチャント付き。重なっても見分けられるよう、点のまわりに地の色の縁を付ける
+    const dense = pts.length > 350, pr = dense ? 3.4 : 4;
+    pts.forEach((p) => { p.x = x(p.d) + p.off; p.y = y(p.u); });
+    const one = multiLv ? null : 'var(--accent)';   // 段階が1種類のときは濃淡に意味が無いので、グラフの基本色で描く
+    const dots = !scat ? '' : pts.map((p) => mkShape(p.lv, p.k, pr, 'translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')', one)).join('');
+    const cap = $('#cCap'), lg = $('#cLegend');
+    if (lg) {
+      lg.hidden = !scat || (!multiLv && !pts.some((p) => p.k));
+      if (scat) {
+        const cnt = {}; pts.forEach((p) => { cnt[p.lv] = (cnt[p.lv] || 0) + 1; });
+        lg.innerHTML = (!multiLv ? [] : Object.keys(cnt).map(Number).sort((a, b) => a - b)).map((lv) => '<button type="button" data-lv="' + lv + '" title="この段階だけの推移を見る">' + mkIcon(lv, false) + esc(lvLabel(lv)) + '<span class="n">' + cnt[lv] + '</span></button>').join('') +
+          (pts.some((p) => p.k) ? '<span class="key">' + mkIcon((pts.find((p) => p.k && p.g < 2) || pts.find((p) => p.k)).lv, true, one) + '中を塗らない点' + (pts.some((p) => p.k && p.g >= 2) ? '（バツは細い線）' : '') + 'は付属品あり</span>' : '');
+        lg.onclick = (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; state.vf.r = b.dataset.lv; state.selLv = Number(b.dataset.lv); remember('ro.lv', state.selLv); state.hover = null; renderList(); renderDetail(); };
+        if (cap) cap.textContent = '点は取引1件ずつ' + (multiLv ? '。色の濃淡は精錬値の段階' + (pts.some((p) => p.g) ? '、形と色合いは超越段階（丸・紫 = 超越なし、三角・橙 = 超越1、バツ・青緑 = 超越2以上）' : '') : '') + (logY ? '。' + (multiLv ? '段階で値段の桁が違うため' : '値段の幅が大きいため') + '、縦軸は対数目盛です' : '') + (multiLv ? '。下の段階名を押すと、その段階だけの折れ線になります' : '') + '（単位: zeny）';
+      }
+    }
+    pEl.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + PH + '" height="' + PH + '">' + grid +
+      '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (PH - PB) + '" y2="' + (PH - PB) + '" stroke="var(--axis)" stroke-width="1"/>' + xAxis(PH - PB, PT) + band + line + (scat ? dots : marks) +
+      '<line id="hx1" y1="' + PT + '" y2="' + (PH - PB) + '" stroke="var(--axis)" stroke-width="1" visibility="hidden"/>' + endDot +
+      (scat ? '<circle id="hd" r="' + (pr + 4) + '" fill="none" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/>' : '<circle id="hd" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>') + '</svg><div class="tip" id="tip" hidden></div>';
+
+    // quantity
+    const QH = 130 + XB, QT = 10, QB = 26 + XB, qh = QH - QT - QB;
+    const qmax = Math.max(...rows.map((r) => r.qty || 0), 1), qt = niceTicks(0, qmax, 3), qTop = Math.max(qmax, qt[qt.length - 1] || qmax);
+    const qy = (v) => QT + qh * (1 - v / qTop);
+    const bw = Math.max(2, Math.min(24, innerW / nDays - 2));
+    const qgrid = qt.map((t) => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + qy(t).toFixed(1) + '" y2="' + qy(t).toFixed(1) + '" stroke="var(--grid)" stroke-width="1"/><text x="' + (L - 8) + '" y="' + (qy(t) + 4).toFixed(1) + '" text-anchor="end">' + fmtM(t) + '</text>').join('');
+    const bars = rows.map((r, i) => {
+      const h = Math.max(0, QH - QB - qy(r.qty || 0)), bx = x(r.date) - bw / 2, by = QH - QB - h, rr = Math.min(4, bw / 2, h);
+      return '<path data-i="' + i + '" class="bar" d="M' + bx.toFixed(1) + ',' + (QH - QB) + ' V' + (by + rr).toFixed(1) + ' Q' + bx.toFixed(1) + ',' + by.toFixed(1) + ' ' + (bx + rr).toFixed(1) + ',' + by.toFixed(1) + ' H' + (bx + bw - rr).toFixed(1) + ' Q' + (bx + bw).toFixed(1) + ',' + by.toFixed(1) + ' ' + (bx + bw).toFixed(1) + ',' + (by + rr).toFixed(1) + ' V' + (QH - QB) + ' Z" fill="var(--accent)" fill-opacity="0.8"/>';
+    }).join('');
+    qEl.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + QH + '" height="' + QH + '">' + qgrid + bars +
+      '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (QH - QB) + '" y2="' + (QH - QB) + '" stroke="var(--axis)" stroke-width="1"/>' + xAxis(QH - QB, QT) + '</svg>';
+
+    // event lanes on the same time axis
+    const evEl = $('#cEv'), secEv = $('#secEv');
+    if (evEl && secEv) {
+      const dEnd = rows[rows.length - 1].date, dayW = innerW / nDays;
+      const evs = state.events.map((e) => ({ e, s: evStart(e), t: evEnd(e) })).filter((v) => v.s && v.s <= dEnd && v.t >= d0).sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0));
+      const lanes = [];
+      evs.forEach((v) => { let i = lanes.findIndex((end) => end < v.s); if (i < 0) { i = lanes.length; lanes.push(v.t); } else lanes[i] = v.t; v.lane = i; });
+      const LH = 20, nL = Math.min(lanes.length, 6), EH = nL * LH + 4;
+      secEv.hidden = !evs.length;
+      evEl.innerHTML = evs.length ? '<svg viewBox="0 0 ' + W + ' ' + EH + '" height="' + EH + '">' + evs.filter((v) => v.lane < 6).map((v) => {
+        const x0 = Math.max(L, x(v.s < d0 ? d0 : v.s) - dayW / 2), x1 = Math.min(W - R, x(v.t > dEnd ? dEnd : v.t) + dayW / 2), w = Math.max(3, x1 - x0), yy = v.lane * LH + 2;
+        const name = evShort(v.e.title), fit = Math.floor((w - 10) / 11.5), txt = fit >= name.length ? name : fit >= 3 ? name.slice(0, fit - 1) + '…' : '';
+        return '<rect x="' + x0.toFixed(1) + '" y="' + yy + '" width="' + w.toFixed(1) + '" height="16" rx="3" fill="' + (v.e.kind === '販売' ? 'var(--grid)' : 'var(--accent-wash)') + '"/>' + (txt ? '<text class="ev" x="' + (x0 + 5).toFixed(1) + '" y="' + (yy + 12) + '">' + esc(txt) + '</text>' : '');
+      }).join('') + '</svg>' : '';
+    }
+
+    // hover layer shared by both charts
+    const tip = $('#tip'), hx = pEl.querySelector('#hx1'), hd = pEl.querySelector('#hd'), barEls = qEl.querySelectorAll('.bar');
+    function show(i) {
+      state.hover = i;
+      barEls.forEach((b, k) => b.setAttribute('fill-opacity', i == null || k === i ? (i == null ? '0.8' : '1') : '0.4'));
+      if (i == null) { tip.hidden = true; hx.setAttribute('visibility', 'hidden'); hd.setAttribute('visibility', 'hidden'); return; }
+      const r = rows[i], px = x(r.date);
+      hx.setAttribute('x1', px); hx.setAttribute('x2', px); hx.setAttribute('visibility', 'visible');
+      if (scat) hd.setAttribute('visibility', 'hidden'); else { hd.setAttribute('cx', px); hd.setAttribute('cy', y(r.median)); hd.setAttribute('visibility', 'visible'); }
+      const byLv = {}; if (scat) pts.forEach((p) => { if (p.ri === i) (byLv[p.lv] = byLv[p.lv] || []).push(p.u); });
+      tip.innerHTML = scat ? '<b>' + ymdw(r.date) + '</b><dl>' + Object.keys(byLv).map(Number).sort((a, b) => a - b).map((lv) => '<dt>' + mkIcon(lv, false) + esc(lvLabel(lv)) + '</dt><dd>' + fmtM(medNum(byLv[lv])) + ' z ・ ' + byLv[lv].length + ' 件</dd>').join('') + '<dt>取引</dt><dd>' + (r.trades || 0) + ' 件 ・ ' + (r.qty || 0).toLocaleString('ja-JP') + ' 個</dd></dl>' : '<b>' + ymdw(r.date) + '</b><dl><dt>中央値</dt><dd>' + fmtFull(r.median) + ' z</dd><dt>25〜75%</dt><dd>' + fmtM(r.p25) + ' 〜 ' + fmtM(r.p75) + '</dd><dt>最安 / 最高</dt><dd>' + fmtM(r.min) + ' / ' + fmtM(r.max) + '</dd><dt>加重平均</dt><dd>' + fmtFull(r.vwap) + ' z</dd><dt>取引</dt><dd>' + (r.trades || 0) + ' 件 ・ ' + (r.qty || 0).toLocaleString('ja-JP') + ' 個</dd></dl>' + (r.cutN ? '<div class="evs">外れ値 ' + r.cutN + ' 件を除いた値</div>' : '');
+      const on = evOn(r.date);
+      if (on.length) tip.innerHTML += '<div class="evs">' + on.slice(0, 4).map((e) => esc(evShort(e.title))).join('<br>') + (on.length > 4 ? '<br>ほか ' + (on.length - 4) + ' 件' : '') + '</div>';
+      tip.hidden = false;
+      const scale = pEl.clientWidth / W, tw = tip.offsetWidth, cx = px * scale;
+      tip.style.left = Math.max(0, Math.min(pEl.clientWidth - tw, cx > pEl.clientWidth / 2 ? cx - tw - 12 : cx + 12)) + 'px';
+    }
+    function nearest(el, ev) {
+      const b = el.getBoundingClientRect(), px = (ev.clientX - b.left) / b.width * W;
+      let best = 0, bd = Infinity;
+      rows.forEach((r, i) => { const d = Math.abs(x(r.date) - px); if (d < bd) { bd = d; best = i; } });
+      return best;
+    }
+    // 点の上（近く）では、その取引1件の中身を出す。離れていれば、その日の段階ごとのまとめを出す
+    function showPt(p) {
+      state.hover = p.ri;
+      barEls.forEach((b, k) => b.setAttribute('fill-opacity', k === p.ri ? '1' : '0.4'));
+      hx.setAttribute('visibility', 'hidden');
+      hd.setAttribute('cx', p.x); hd.setAttribute('cy', p.y); hd.setAttribute('visibility', 'visible');
+      tip.innerHTML = '<b>' + ymdw(p.d) + '</b><dl>' + (multiLv ? '<dt>段階</dt><dd>' + mkIcon(p.lv, p.k) + esc(lvLabel(p.lv)) + '</dd>' : '') + '<dt>単価</dt><dd>' + fmtFull(p.u) + ' z</dd><dt>個数</dt><dd>' + (p.n || 1) + '</dd><dt>付属品</dt><dd>' + (p.k ? 'あり' : 'なし') + '</dd></dl>' + (p.names.length ? '<div class="evs">' + p.names.slice(0, 6).map(esc).join('<br>') + (p.names.length > 6 ? '<br>ほか ' + (p.names.length - 6) + ' 件' : '') + '</div>' : '');
+      tip.hidden = false;
+      const scale = pEl.clientWidth / W, tw = tip.offsetWidth, cx = p.x * scale;
+      tip.style.left = Math.max(0, Math.min(pEl.clientWidth - tw, cx > pEl.clientWidth / 2 ? cx - tw - 14 : cx + 14)) + 'px';
+    }
+    function nearPt(ev) {
+      const b = pEl.getBoundingClientRect(), sx = b.width / W, mx = (ev.clientX - b.left) / sx, my = (ev.clientY - b.top) / sx;
+      let best = null, bd = 18 * 18;
+      pts.forEach((p) => { const d = (p.x - mx) * (p.x - mx) + (p.y - my) * (p.y - my); if (d < bd) { bd = d; best = p; } });
+      return best;
+    }
+    [pEl, qEl, evEl].filter(Boolean).forEach((el) => {
+      const mv = (ev) => { const p = scat && el === pEl ? nearPt(ev) : null; if (p) showPt(p); else show(nearest(el, ev)); };
+      el.onpointermove = mv;
+      el.onpointerdown = mv;
+      el.onpointerleave = () => show(null);
+    });
+    pEl.onkeydown = (ev) => {
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      ev.preventDefault();
+      const cur = state.hover == null ? rows.length - 1 : state.hover;
+      show(Math.max(0, Math.min(rows.length - 1, cur + (ev.key === 'ArrowRight' ? 1 : -1))));
+    };
+    pEl.onblur = () => show(null);
+    if (!ro && window.ResizeObserver) {
+      let lastW = pEl.clientWidth;
+      ro = new ResizeObserver(() => { const el = $('#cPrice'); if (el && Math.abs(el.clientWidth - lastW) > 2) { lastW = el.clientWidth; drawCharts(); } });
+      ro.observe($('#detail'));
+    }
+  }
+
+  // ---- featured items ----
+  function renderFeatured() {
+    const box = $('#featBox'); if (!box) return;
+    const snaps = state.featured;
+    if (!state.featLoaded) return;
+    if (!snaps.length) { $('#featMeta').textContent = ''; box.innerHTML = '<div class="empty"><strong>まだ記録がありません</strong>次回の記録（毎朝8時台）から、注目アイテムの表示順が1日1列ずつ増えていきます。</div>'; return; }
+    const cols = snaps.slice(-14), cur = cols[cols.length - 1], prev = cols[cols.length - 2];
+    const rankIn = (sn, id) => { const f = (sn.items || []).find((x) => String(x.id) === id); return f ? f.rank : null; };
+    const names = {}, seen = {}, kinds = {};
+    snaps.forEach((sn) => (sn.items || []).forEach((x) => { names[String(x.id)] = x.name; seen[String(x.id)] = (seen[String(x.id)] || 0) + 1; if (x.cat) kinds[String(x.id)] = catLabel(x.cat, x.series); }));
+    const curIds = (cur.items || []).slice().sort((a, b) => a.rank - b.rank).map((x) => String(x.id));
+    const outIds = [];
+    cols.slice().reverse().forEach((sn) => (sn.items || []).forEach((x) => { const id = String(x.id); if (!curIds.includes(id) && !outIds.includes(id)) outIds.push(id); }));
+    $('#featMeta').textContent = md(cur.date) + ' 時点 ・ 記録 ' + snaps.length + ' 日分';
+    const row = (id, out) => {
+      const r = rankIn(cur, id), pr = prev ? rankIn(prev, id) : null;
+      let ch = '–';
+      if (out) ch = '圏外';
+      else if (prev) ch = pr == null ? '<strong>NEW</strong>' : pr === r ? '<span class="chg flat">→</span>' : (pr > r ? '<span class="chg up">▲' + (pr - r) + '</span>' : '<span class="chg down">▼' + (r - pr) + '</span>');
+      const it = state.items.find((i) => i.id === id);
+      const act = '<span class="on">' + (it ? (it.active === false ? '停止中' : '監視中') : '未監視') + '</span>';
+      return '<tr' + (out ? ' class="out"' : '') + '><td>' + (r == null ? '–' : r) + '</td><td class="nm">' + (it ? '<button type="button" class="lnk" data-go="' + esc(id) + '" title="このページの価格推移を表示">' + esc(it.name || names[id] || id) + '</button>' : '<a href="https://rotool.gungho.jp/item/' + encodeURIComponent(id) + '/0/" target="_blank" rel="noopener" title="公式ツールで開く（監視リストに無いアイテム）">' + esc(names[id] || id) + '<span class="ext" aria-hidden="true">↗</span></a>') + '</td><td>' + esc(kinds[id] || '–') + '</td><td>' + ch + '</td><td>' + seen[id] + ' / ' + snaps.length + '</td>' +
+        cols.map((sn) => { const k = rankIn(sn, id); return k == null ? '<td class="rk none">·</td>' : '<td class="rk"><span style="background:color-mix(in srgb, var(--accent) ' + Math.round(8 + 37 * (21 - Math.min(k, 20)) / 20) + '%, transparent)">' + k + '</span></td>'; }).join('') +
+        '<td>' + act + '</td></tr>';
+    };
+    box.innerHTML = '<div class="tbl"><table class="ft"><thead><tr><th>表示順</th><th class="nm">アイテム</th><th>種類</th><th>前回比</th><th>掲載日数</th>' + cols.map((sn) => '<th>' + md(sn.date) + '</th>').join('') + '<th>相場の記録</th></tr></thead><tbody>' +
+      curIds.map((id) => row(id, false)).join('') + outIds.map((id) => row(id, true)).join('') + '</tbody></table></div>';
+  }
+  $('#featBox').addEventListener('click', async (e) => {
+    const g = e.target.closest('[data-go]');
+    if (g) { if (!state.items.some((i) => i.id === g.dataset.go)) return; select(g.dataset.go); if ($('#mmBox')) renderMap(); const d = $('#detail'); if (d && d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  });
+
+  // 検索用の正規化（ひらがな/カタカナ、全角/半角、大文字/小文字をそろえる）
+  const norm = (t) => String(t).normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60)).replace(/\s+/g, '');
+
+  // ---- card list: 監視リストのカードを一覧する（閲覧専用） ----
+  const mvpTag = (c) => (c.m === 1 ? '<span class="tag">MVP</span>' : c.m === 2 ? '<span class="tag s">MVP（封印）</span>' : '');
+  function renderPicker() {
+    const box = $('#pkList'); if (!box) return;
+    if (!state.catalog.length) { box.innerHTML = '<div class="empty"><strong>監視中のカードはありません</strong></div>'; $('#pkMeta').textContent = ''; return; }
+    const raw = state.pkQ.trim(), q = norm(raw);
+    const src = state.catalog, sv = (state.survey && state.survey.items) || {};
+    // sv[id] = [中央値, 直近90日の取引件数, 最後の取引日]
+    const price = (id) => { const v = sv[id]; if (!v || v[0] == null) return '<span class="pr na">取引なし</span>'; return '<span class="pr" title="最新の中央値 ・ 直近90日 ' + (v[1] == null ? '–' : v[1]) + ' 件 ・ 最終取引 ' + esc(v[2] || '') + '">' + fmtM(v[0]) + '</span>'; };
+    const byId = {}; state.items.forEach((i) => { byId[i.id] = i; });
+    const list = src.filter((c) => (!q || c.n.includes(q) || c.id.startsWith(raw)) && (state.pkKind === 'all' || String(c.m || 0) === state.pkKind) && (!state.pkGiga || (sv[c.id] && sv[c.id][0] > 1e9)));
+    if (state.pkSort === 'price') list.sort((a, b) => ((sv[b.id] && sv[b.id][0]) || -1) - ((sv[a.id] && sv[a.id][0]) || -1) || Number(a.id) - Number(b.id));
+    else if (state.pkSort === 'vol') list.sort((a, b) => ((sv[b.id] && sv[b.id][1]) || 0) - ((sv[a.id] && sv[a.id][1]) || 0) || Number(a.id) - Number(b.id));
+    else list.sort((a, b) => Number(a.id) - Number(b.id));
+    box.innerHTML = list.length ? list.map((c) => { const it = byId[c.id], on = it && it.active !== false; return '<div class="ck ro"><span class="nm"><button type="button" class="lnk" data-go="' + esc(c.id) + '">' + esc(c.name) + '</button>' + mvpTag(c) + '</span>' + price(c.id) + '<span class="id">' + esc(c.id) + '</span><span class="stt">' + (on ? '監視中' : '停止中') + '</span></div>'; }).join('')
+      : '<div class="empty">' + (raw ? '「' + esc(raw) + '」に合うカードはありません。' : 'この条件に合うカードはありません。') + '</div>';
+    const nMon = src.filter((c) => byId[c.id] && byId[c.id].active !== false).length;
+    $('#pkMeta').textContent = '表示 ' + list.length.toLocaleString('ja-JP') + ' 件 ・ 監視中 ' + nMon + ' 件 ・ 全 ' + src.length.toLocaleString('ja-JP') + ' 件';
+    document.querySelectorAll('#pkKind button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === state.pkKind)));
+  }
+  $('#pkList').addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (!g) return; select(g.dataset.go); renderMap(); const d = $('#detail'); if (d && d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('#pkSearch').addEventListener('input', (e) => { state.pkQ = e.target.value; renderPicker(); });
+  $('#pkKind').addEventListener('click', (e) => { const b = e.target.closest('[data-kind]'); if (!b) return; state.pkKind = b.dataset.kind; renderPicker(); });
+  $('#pkSort').addEventListener('change', (e) => { state.pkSort = e.target.value; renderPicker(); });
+  $('#pkGiga').addEventListener('change', (e) => { state.pkGiga = e.target.checked; renderPicker(); });
+
+  // ---- market map ----
+  // 四角の大きさ = 直近30日の売買代金（日ごとの中央値 × 取引件数）、色 = 直近の中央値とその前の期間の中央値の比
+  const medArr = (a) => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return qtile(b, 0.5); };
+  function mmStats(it) {
+    const d = it._d || {}, today = todayJst();
+    // 値動きは、装備品なら取引がいちばん多い段階の系列で、それ以外はアイテムの系列で見る（どちらも外れ値の日を外したあとの系列）
+    const rs = d.stages && d.stages.length ? d.stages.find((x) => x.lv === d.rep) : null, src = rs ? rs.d : d;
+    const h = src.h || null;
+    const hv = it.hist && typeof it.hist === 'object' ? it.hist : null;   // 売買代金は、段階や付属品を問わず全取引で数える
+    if (!h || !hv) return null;
+    const ci = it.cnt && typeof it.cnt === 'object' ? it.cnt : {}, cb = (state.cntBase && state.cntBase[it.id]) || {};
+    const lim30 = addDays(today, -30); let val = 0, tr = 0;
+    // 外れ値の日は、売買代金にも値動きにも入れない
+    const outV = d.outs || {};
+    Object.keys(hv).forEach((k) => { if (k >= lim30 && !outV[k]) { const n = Number(ci[k] != null ? ci[k] : cb[k]) || 0; val += n * hv[k]; tr += n; } });
+    const span = state.mmSpan, a0 = addDays(today, -span), b0 = addDays(today, -(span === 7 ? 37 : 90));
+    const cur = [], prev = [];
+    Object.keys(h).forEach((k) => { if (k >= a0) cur.push(h[k]); else if (k >= b0) prev.push(h[k]); });
+    const mc = medArr(cur), mp = medArr(prev);
+    return { val, tr, cur: mc, prev: mp, chg: mc != null && mp ? (mc - mp) / mp : null, latest: src.latest, last: src.last, bare: !!src.bare, stg: rs && (d.stages.length > 1 || rs.lv !== 0) ? lvLabel(rs.lv) : '' };
+  }
+  const mmClass = (c) => (c == null ? 'na' : c >= 0.2 ? 'u3' : c >= 0.1 ? 'u2' : c >= 0.03 ? 'u1' : c > -0.03 ? 'f0' : c > -0.1 ? 'd1' : c > -0.2 ? 'd2' : 'd3');
+  const pct = (c) => (c == null ? '–' : (c > 0.0005 ? '▲ +' : c < -0.0005 ? '▼ −' : '→ ') + Math.abs(c * 100).toFixed(1) + '%');
+  // 面積が値に比例し、なるべく正方形に近くなるように長方形を敷き詰める
+  function squarify(items, x, y, w, h) {
+    const out = [], total = items.reduce((s, i) => s + i.v, 0);
+    if (!(total > 0) || w <= 0 || h <= 0) return out;
+    const k = w * h / total, rest = items.map((i) => ({ i, a: i.v * k }));
+    let row = [];
+    const worst = (r, side) => { const s = r.reduce((a, q) => a + q.a, 0); let mx = 0, mn = Infinity; r.forEach((q) => { if (q.a > mx) mx = q.a; if (q.a < mn) mn = q.a; }); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); };
+    const flush = () => {
+      const s = row.reduce((a, q) => a + q.a, 0);
+      if (w >= h) { const rw = s / h; let yy = y; row.forEach((q) => { const rh = q.a / rw; out.push({ i: q.i, x, y: yy, w: rw, h: rh }); yy += rh; }); x += rw; w -= rw; }
+      else { const rh = s / w; let xx = x; row.forEach((q) => { const rw = q.a / rh; out.push({ i: q.i, x: xx, y, w: rw, h: rh }); xx += rw; }); y += rh; h -= rh; }
+      row = [];
+    };
+    while (rest.length) {
+      const side = Math.min(w, h), nx = rest[0];
+      if (!row.length || worst(row.concat([nx]), side) <= worst(row, side)) { row.push(nx); rest.shift(); } else flush();
+    }
+    if (row.length) flush();
+    return out;
+  }
+  // マップに載せる区分は「カード」（封印カードも含む）と「武器・防具」の2つ。シャドウ装備・衣装・アイテムは載せない
+  const mmGroupOf = (it) => (it.category === 'カード' ? 'カード' : it.category === '武器' || it.category === '防具' ? '武器・防具' : null);
+  function renderMap() {
+    const box = $('#mmBox'); if (!box) return;
+    document.querySelectorAll('#mmSpan button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.span) === state.mmSpan)));
+    const sw = (c, t) => '<span class="sw ' + c + '">' + t + '</span>';
+    $('#mmLegend').innerHTML = sw('d3', '−20%以下') + sw('d2', '−10%') + sw('d1', '−3%') + sw('f0', '±3%未満') + sw('u1', '+3%') + sw('u2', '+10%') + sw('u3', '+20%以上') + sw('na', '比較できず');
+    const W = box.clientWidth, H = box.clientHeight;
+    if (!state.items.length || !W) { if (!state.items.length) box.innerHTML = '<div class="empty">監視アイテムがまだありません</div>'; return; }
+    const groups = {}; let n = 0, total = 0;
+    state.items.forEach((it) => {
+      if (it.active === false) return;
+      const g = mmGroupOf(it); if (!g) return;
+      const st = mmStats(it); if (!st || !(st.val > 0)) return;
+      (groups[g] = groups[g] || { name: g, v: 0, items: [] }).items.push({ it, st, v: st.val });
+      groups[g].v += st.val; n++; total += st.val;
+    });
+    const gl = Object.keys(groups).map((k) => groups[k]).sort((a, b) => b.v - a.v);
+    $('#mmMeta').textContent = n ? n + ' 件 ・ 30日の売買代金 ' + fmtM(total) + ' z' : '';
+    if (!n) { box.innerHTML = '<div class="empty"><strong>表示できる取引がありません</strong>直近30日に取引のあったカードと武器・防具が載ります。</div>'; return; }
+    const HEAD = 18, GAP = 2;
+    const html = squarify(gl, 0, 0, W, H).map((gr) => {
+      const g = gr.i, gw = Math.max(0, gr.w - 6), gh = Math.max(0, gr.h - 6);
+      g.items.sort((a, b) => b.v - a.v);
+      // 区分全体の値動きは、比べられるものだけを売買代金で加重平均する
+      let sw2 = 0, sc = 0; g.items.forEach((x) => { if (x.st.chg != null) { sw2 += x.v; sc += x.v * x.st.chg; } });
+      const gc = sw2 ? sc / sw2 : null;
+      const tiles = squarify(g.items, 0, HEAD, gw, Math.max(0, gh - HEAD)).map((r) => {
+        const x = r.i, w = r.w - GAP, h = r.h - GAP; if (w < 2 || h < 2) return '';
+        const nm = String(x.it.name || x.it.id).replace(/カード$/, '');
+        const showP = w >= 68 && h >= 18, showN = w >= 46 && h >= (showP ? 34 : 20);
+        return '<button type="button" class="mm-t ' + mmClass(x.st.chg) + (w >= 120 && h >= 60 ? ' big' : '') + (h < 50 ? ' one' : '') + '" data-id="' + esc(x.it.id) + '" aria-current="' + (state.sel === x.it.id) + '" aria-label="' + esc((x.it.name || x.it.id) + ' ' + pct(x.st.chg)) + '" style="left:' + r.x.toFixed(1) + 'px;top:' + r.y.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;height:' + h.toFixed(1) + 'px">' +
+          (showN ? '<span class="n">' + esc(nm) + '</span>' : '') + (showP ? '<span class="p">' + (x.st.chg == null ? '' : pct(x.st.chg)) + '</span>' : '') + '</button>';
+      }).join('');
+      return '<div class="mm-g" style="left:' + (gr.x + 3).toFixed(1) + 'px;top:' + (gr.y + 3).toFixed(1) + 'px;width:' + gw.toFixed(1) + 'px;height:' + gh.toFixed(1) + 'px"><div class="mm-gh"><span>' + esc(g.name) + '</span><span class="x">' + fmtM(g.v) + ' z ・ ' + pct(gc) + '</span></div>' + tiles + '</div>';
+    }).join('');
+    box.innerHTML = html + '<div class="mm-tip" id="mmTip" hidden></div>';
+    state.mmIndex = {}; gl.forEach((g) => g.items.forEach((x) => { state.mmIndex[x.it.id] = x; }));
+  }
+  (function bindMap() {
+    const box = $('#mmBox'); if (!box) return;
+    $('#mmSpan').addEventListener('click', (e) => { const b = e.target.closest('[data-span]'); if (!b) return; state.mmSpan = Number(b.dataset.span); remember('ro.mmspan', state.mmSpan); renderMap(); });
+    box.addEventListener('click', (e) => { const b = e.target.closest('.mm-t'); if (!b) return; select(b.dataset.id); renderMap(); const d = $('#detail'); if (d && d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    const show = (b) => {
+      const tip = $('#mmTip'), x = b && state.mmIndex && state.mmIndex[b.dataset.id]; if (!tip) return; if (!x) { tip.hidden = true; return; }
+      const sp = state.mmSpan;
+      tip.innerHTML = '<b>' + esc(x.it.name || x.it.id) + '</b><dl><dt>値動き（直近' + sp + '日）</dt><dd>' + pct(x.st.chg) + '</dd><dt>直近' + sp + '日の中央値</dt><dd>' + (x.st.cur == null ? '取引なし' : fmtM(x.st.cur) + ' z') + '</dd><dt>その前の' + (sp === 7 ? '30' : '60') + '日</dt><dd>' + (x.st.prev == null ? '取引なし' : fmtM(x.st.prev) + ' z') + '</dd><dt>30日の売買代金</dt><dd>' + fmtM(x.st.val) + ' z</dd><dt>30日の取引</dt><dd>' + x.st.tr + ' 件</dd>' + ((x.it._d.vol || {})[sp] && x.it._d.vol[sp].chg != null ? '<dt>取引量（前の' + sp + '日比）</dt><dd>' + (x.it._d.vol[sp].chg === Infinity ? '▲ 新規' : pct(x.it._d.vol[sp].chg)) + '</dd>' : '') + '</dl>' + (x.st.stg || x.st.bare ? '<div style="color:var(--muted);margin-top:4px">値動きは' + (x.st.stg ? ' ' + esc(x.st.stg) + ' の' : '') + (x.st.bare ? '付属品なしの' : '') + '取引で計算</div>' : '');
+      tip.hidden = false;
+      const br = box.getBoundingClientRect(), r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+      let lx = r.left - br.left + r.width / 2 - tw / 2, ty = r.top - br.top - th - 6;
+      if (ty < 0) ty = Math.min(br.height - th, r.bottom - br.top + 6);
+      tip.style.left = Math.max(0, Math.min(br.width - tw, lx)) + 'px'; tip.style.top = Math.max(0, ty) + 'px';
+    };
+    box.addEventListener('mouseover', (e) => { const b = e.target.closest('.mm-t'); if (b) show(b); });
+    box.addEventListener('focusin', (e) => { const b = e.target.closest('.mm-t'); if (b) show(b); });
+    box.addEventListener('mouseleave', () => { const t = $('#mmTip'); if (t) t.hidden = true; });
+    box.addEventListener('focusout', () => { const t = $('#mmTip'); if (t) t.hidden = true; });
+    let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderMap, 150); });
+  })();
+
+  // ---- boot ----
+  async function boot() {
+    let x = null;
+    try { const r = await fetch('data.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status); x = await r.json(); } catch (e) { x = null; }
+    if (!x || !Array.isArray(x.items)) {
+      $('#meta').textContent = '';
+      $('#listBox').innerHTML = '<div class="empty"><strong>データを読み込めません</strong>このページと同じフォルダに data.json があるか確認してください（scripts/build_dashboard.py で作ります）。</div>';
+      $('#detail').innerHTML = '<div class="empty"><strong>相場データを表示できません</strong>data.json を読み込めませんでした。</div>';
+      ['#featBox', '#evBox', '#pkList', '#mmBox'].forEach((s) => { $(s).innerHTML = '<div class="empty">data.json を読み込めませんでした。</div>'; });
+      return;
+    }
+    state.gen = { generated_at: x.generated_at || null, last_date: x.last_date || null };
+    state.daily = x.daily && typeof x.daily === 'object' ? x.daily : {};
+    state.cntBase = {};
+    state.items = x.items.filter((v) => v && v.id).map((v) => { const it = Object.assign({}, v, { id: String(v.id) }); it._d = derive(it); return it; });
+    // カード一覧と、カード単体の相場（付属品の内訳表で使う）は監視リストのカードから作る
+    state.catalog = state.items.filter((i) => i.category === 'カード' && i.name).map((i) => ({ id: i.id, name: String(i.name), n: norm(i.name), m: i.series === 'MVP' ? 1 : i.series === 'MVP（封印）' ? 2 : 0 }));
+    const sv = {}; state.catalog.forEach((c) => { const d = state.items.find((i) => i.id === c.id)._d; sv[c.id] = [d.latest, d.n90, d.last, 0]; });
+    state.survey = { items: sv };
+    $('#pkSurveyNote').textContent = ' 価格は記録の最新の中央値です。';
+    state.events = (Array.isArray(x.events) ? x.events : []).filter((e) => e && e.title && (e.start || e.posted));
+    state.evLoaded = true; renderEvents();
+    state.featured = (Array.isArray(x.featured) ? x.featured : []).filter((f) => f && f.date && Array.isArray(f.items)).sort((a, b) => (a.date < b.date ? -1 : 1));
+    state.featLoaded = true;
+    const has = state.items.some((i) => i.id === state.sel);
+    if (!has) { const actv = listRows(state.items.filter((i) => i.active !== false)), f = (state.hideThin ? actv.filter(thinOk) : actv).sort(byRise)[0] || actv.sort(byRise)[0] || state.items[0]; state.sel = null; if (f) { state.autoSel = true; select(f.id, f.lv); } else { renderList(); renderDetail(); } }
+    else select(state.sel, state.selLv);
+    renderFeatured(); renderPicker();
+  }
+  function renderDetailHeadOnly() {
+    // 監視リストの更新（名前や停止状態）を詳細に反映する。ホバー中の再描画は避ける。
+    if (state.hover == null) renderDetail();
+  }
+  boot();
+})();
+</script>
+
+</body></html>
